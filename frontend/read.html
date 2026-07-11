@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test step reader — DATA GAME</title>
+    <link rel="icon" href="assets/logo-icon.svg" type="image/svg+xml">
+    <script>
+        (function () {
+            var t = localStorage.getItem("qa-graph-theme") || "teal";
+            if (t === "light") t = "teal";
+            document.documentElement.setAttribute("data-theme", t);
+        })();
+    </script>
+    <link rel="stylesheet" href="vendor/lucide/lucide.min.css">
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/reader.css">
+</head>
+<body class="read-page-body">
+    <header class="read-page-topbar">
+        <a id="read-back" href="/" class="read-back-link"><i class="icon-arrow-left"></i> Back to graph</a>
+        <div class="read-page-brand">
+            <img src="assets/logo-icon.svg" alt="" width="28" height="28">
+            <span class="brand-title"><span class="brand-data">DATA</span> <span class="brand-game">GAME</span></span>
+        </div>
+        <div class="read-page-topbar-actions">
+            <span class="read-page-meta"><i class="icon-folder-open"></i> <span id="read-project-name">—</span></span>
+            <button type="button" class="btn btn-theme btn-theme-compact" data-theme-toggle>
+                <i class="icon-palette"></i>
+                <span>Teal</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="read-page-main">
+        <h1 id="read-title" class="read-page-heading">Loading…</h1>
+        <div id="read-picker" class="read-picker hidden"></div>
+        <article id="read-content" class="read-page-content"></article>
+    </main>
+
+    <script type="module" src="js/read-page.js"></script>
+</body>
+</html>

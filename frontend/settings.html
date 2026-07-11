@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User settings — DATA GAME</title>
+    <link rel="icon" href="assets/logo-icon.svg" type="image/svg+xml">
+    <script>
+        (function () {
+            var t = localStorage.getItem("qa-graph-theme") || "teal";
+            if (t === "light") t = "teal";
+            document.documentElement.setAttribute("data-theme", t);
+        })();
+    </script>
+    <link rel="stylesheet" href="vendor/lucide/lucide.min.css">
+    <link rel="stylesheet" href="css/main.css">
+</head>
+<body class="settings-page-body">
+    <header class="settings-page-topbar">
+        <a href="/" class="settings-back-link"><i class="icon-arrow-left"></i> Back to graph</a>
+        <div class="settings-page-brand">
+            <img src="assets/logo-icon.svg" alt="" width="28" height="28">
+            <span class="brand-title"><span class="brand-data">DATA</span> <span class="brand-game">GAME</span></span>
+        </div>
+        <button type="button" class="btn btn-theme btn-theme-compact" data-theme-toggle>
+            <i class="icon-palette"></i>
+            <span>Teal</span>
+        </button>
+    </header>
+
+    <main class="settings-page-main">
+        <header class="settings-page-header">
+            <h1><i class="icon-settings"></i> User settings</h1>
+            <p>Personal preferences stored locally in your browser.</p>
+        </header>
+
+        <form class="settings-page-form" id="settings-form">
+            <section class="settings-card" id="workspace-profile-card">
+                <h2>Workspace</h2>
+                <p class="settings-field-hint">Isolated SQLite database and attachments per QA or environment. Switching workspace reloads the app.</p>
+                <label class="settings-field" for="settings-workspace-profile">
+                    <span>Active workspace</span>
+                    <select id="settings-workspace-profile"></select>
+                </label>
+                <div class="settings-inline-row">
+                    <label class="settings-field settings-field-grow" for="settings-new-workspace-profile">
+                        <span>New workspace</span>
+                        <input id="settings-new-workspace-profile" type="text" autocomplete="off" placeholder="e.g. qa_alice" maxlength="32">
+                    </label>
+                    <button type="button" id="btn-create-workspace-profile" class="btn btn-ghost settings-inline-btn">Create</button>
+                </div>
+                <div class="settings-inline-row settings-workspace-delete-row">
+                    <label class="settings-field settings-field-grow" for="settings-delete-workspace-profile">
+                        <span>Delete workspace</span>
+                        <select id="settings-delete-workspace-profile" disabled>
+                            <option value="">No removable workspace</option>
+                        </select>
+                    </label>
+                    <button type="button" id="btn-delete-workspace-profile" class="btn btn-danger-soft settings-inline-btn" disabled>
+                        <i class="icon-trash-2"></i> Delete
+                    </button>
+                </div>
+                <p id="workspace-delete-hint" class="settings-field-hint">Switch away from a workspace before deleting it. The default workspace cannot be removed.</p>
+                <p id="workspace-profile-fixed-hint" class="settings-field-hint hidden">Profile switching is disabled on this server (fixed <code>QA_GRAPH_DATA_DIR</code> or <code>QA_GRAPH_DB</code>).</p>
+            </section>
+
+            <section class="settings-card" id="backup-card">
+                <h2>Database backup</h2>
+                <p class="settings-field-hint">Automatic SQLite backups are created on save (at most every 30 minutes). The last 20 backups are kept per workspace.</p>
+                <div class="settings-inline-row">
+                    <button type="button" id="btn-create-backup" class="btn btn-ghost settings-inline-btn">
+                        <i class="icon-database"></i> Create backup now
+                    </button>
+                </div>
+                <div id="backup-list" class="backup-list">
+                    <p class="settings-field-hint">Loading backups…</p>
+                </div>
+            </section>
+
+            <section class="settings-card">
+                <h2>Profile</h2>
+                <label class="settings-field" for="settings-display-name">
+                    <span>Display name</span>
+                    <input id="settings-display-name" type="text" autocomplete="name" placeholder="Name">
+                </label>
+            </section>
+
+            <section class="settings-card">
+                <h2>Editor behaviour</h2>
+                <label class="settings-toggle">
+                    <input id="settings-auto-save" type="checkbox" checked>
+                    <span>Auto-save changes (every 2 seconds)</span>
+                </label>
+                <label class="settings-toggle">
+                    <input id="settings-confirm-leave" type="checkbox" checked>
+                    <span>Confirm before leaving unsaved work</span>
+                </label>
+                <label class="settings-field" for="settings-default-dependency">
+                    <span>Default dependency for new links</span>
+                    <select id="settings-default-dependency"></select>
+                </label>
+                <label class="settings-field" for="settings-default-panel-tab">
+                    <span>Open steps in panel tab</span>
+                    <select id="settings-default-panel-tab">
+                        <option value="read">Read (viewer)</option>
+                        <option value="edit">Edit</option>
+                    </select>
+                </label>
+                <label class="settings-field" for="settings-default-node-type">
+                    <span>Default type for new test steps</span>
+                    <select id="settings-default-node-type">
+                        <option value="feature">Feature</option>
+                        <option value="step">Test step</option>
+                        <option value="action">UI action</option>
+                        <option value="input">Test input</option>
+                        <option value="coords">UI target</option>
+                        <option value="check">Assertion</option>
+                    </select>
+                </label>
+                <label class="settings-toggle">
+                    <input id="settings-compact-editor" type="checkbox">
+                    <span>Compact step editor (denser fields)</span>
+                </label>
+            </section>
+
+            <section class="settings-card">
+                <h2>Appearance</h2>
+                <p class="settings-field-hint">Choose a predefined color theme. Stored locally in your browser.</p>
+                <div id="theme-picker" class="theme-picker" role="radiogroup" aria-label="Color theme"></div>
+            </section>
+
+            <section class="settings-card">
+                <h2>Graph canvas</h2>
+                <label class="settings-toggle">
+                    <input id="settings-graph-animations" type="checkbox" checked>
+                    <span>Animate fit-to-view and layout changes</span>
+                </label>
+                <label class="settings-toggle">
+                    <input id="settings-canvas-grid" type="checkbox">
+                    <span>Show background grid on canvas</span>
+                </label>
+            </section>
+
+            <section class="settings-card">
+                <h2>Layout</h2>
+                <label class="settings-field" for="settings-node-editor-mode">
+                    <span>Configure test steps in</span>
+                    <select id="settings-node-editor-mode">
+                        <option value="sidebar">Right sidebar</option>
+                        <option value="popup">Popup window</option>
+                    </select>
+                </label>
+                <p class="settings-field-hint">Popup mode gives more space to the graph canvas; the editor opens when you select a step.</p>
+                <label class="settings-toggle">
+                    <input id="settings-sidebar-collapsed" type="checkbox">
+                    <span>Start with sidebar collapsed</span>
+                </label>
+            </section>
+        </form>
+
+        <p id="settings-toast" class="settings-toast hidden"><i class="icon-check-circle"></i> Settings saved</p>
+    </main>
+
+    <script type="module" src="js/settings-page.js"></script>
+</body>
+</html>

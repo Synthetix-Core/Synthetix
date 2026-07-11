@@ -1,0 +1,32 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+
+# Local runtime data — never commit test scopes, SQLite DB, or legacy JSON
+data/*
+!data/.gitkeep
+!data/projects/
+data/projects/*
+!data/projects/.gitkeep
+data/attachments/*
+!data/attachments/.gitkeep
+data/profiles/**
+data/.deleted-scopes.json
+data/e2e-test.db
+data/e2e-ci/
+
+# Test artifacts
+.pytest_cache/
+htmlcov/
+.coverage
+tests/e2e-tests/node_modules/
+tests/e2e-tests/test-results/
+tests/e2e-tests/playwright-report/
+tests/e2e-tests/blob-report/
+tests/e2e-tests/package-lock.json
+
+# Accidental duplicate project copies — use repo root (app.py, frontend/, backend/)
+data_game/
+data_game_clone/

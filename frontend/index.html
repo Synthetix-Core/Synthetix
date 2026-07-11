@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache">
+    <meta name="app-version" content="1.0.1">
+    <title>DATA GAME</title>
+    <link rel="icon" href="assets/logo-icon.svg" type="image/svg+xml">
+    <script>
+        (function () {
+            var t = localStorage.getItem("qa-graph-theme") || "teal";
+            if (t === "light") t = "teal";
+            document.documentElement.setAttribute("data-theme", t);
+        })();
+    </script>
+    <link rel="stylesheet" href="vendor/lucide/lucide.min.css">
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/reader.css">
+    <script src="vendor/vis-network/vis-network.min.js"></script>
+</head>
+<body>
+    <aside id="sidebar">
+        <div class="sidebar-top">
+            <div class="sidebar-brand">
+                <img src="assets/colored-logo.svg" alt="" class="logo-icon-img" width="40" height="70">
+                <div class="logo-text">
+                    <h1 class="brand-title"><span class="brand-data">Synthetix</span> <span class="brand-game">platform</span></h1>
+                    <p class="subtitle">QA test data &amp; flow maps</p>
+                </div>
+            </div>
+            <button type="button" id="btn-sidebar-toggle" class="sidebar-rail-btn sidebar-toggle-btn" data-tooltip="Collapse sidebar" title="Collapse sidebar" aria-label="Collapse sidebar">
+                <i class="icon-panel-left-close"></i>
+            </button>
+        </div>
+
+        <div class="sidebar-actions">
+            <button id="btn-new-project" type="button" class="sidebar-rail-btn sidebar-rail-primary" data-tooltip="New test scope">
+                <i class="icon-plus"></i>
+                <span class="sidebar-rail-label">New test scope</span>
+            </button>
+            <button type="button" id="btn-duplicate-scope" class="sidebar-rail-btn" data-tooltip="Duplicate test scope">
+                <i class="icon-copy"></i>
+                <span class="sidebar-rail-label">Duplicate scope</span>
+            </button>
+            <button type="button" id="btn-export" class="sidebar-rail-btn" data-tooltip="Import, export Excel, team bundles">
+                <i class="icon-share-2"></i>
+                <span class="sidebar-rail-label">Import / Export</span>
+            </button>
+            <button type="button" id="btn-sidebar-scopes" class="sidebar-rail-btn sidebar-collapsed-only" data-tooltip="Test scopes">
+                <i class="icon-folders"></i>
+            </button>
+        </div>
+
+        <div class="sidebar-body">
+            <div id="current-project" class="current-project">
+                <span class="label"><i class="icon-folder-open"></i> Active test scope</span>
+                <div class="current-project-row">
+                    <span id="current-project-title">None</span>
+                    <span id="current-project-verified" class="project-status-badge hidden" aria-hidden="true"></span>
+                </div>
+            </div>
+            <div id="workspace-profile-badge" class="workspace-profile-badge" title="Active workspace">
+                <i class="icon-database"></i>
+                <span id="workspace-profile-label">Default</span>
+            </div>
+            <div id="project-list" class="project-list"></div>
+        </div>
+
+        <div class="sidebar-bottom">
+            <button type="button" class="sidebar-rail-btn" data-theme-toggle data-tooltip="Color theme">
+                <i class="icon-palette"></i>
+                <span class="sidebar-rail-label">Teal</span>
+            </button>
+            <a href="settings.html" class="sidebar-rail-btn sidebar-nav-link" data-tooltip="Settings">
+                <i class="icon-settings"></i>
+                <span class="sidebar-rail-label">Settings</span>
+            </a>
+            <button id="btn-delete-project" type="button" class="sidebar-rail-btn sidebar-rail-danger hidden" data-tooltip="Delete test scope">
+                <i class="icon-trash-2"></i>
+                <span class="sidebar-rail-label">Delete test scope</span>
+            </button>
+        </div>
+    </aside>
+
+    <main id="graph-container">
+        <header class="graph-header">
+            <nav id="view-breadcrumb" class="view-breadcrumb hidden" aria-label="Test scope navigation">
+                <span id="breadcrumb-project" class="breadcrumb-project"></span>
+                <span id="breadcrumb-sep-project" class="breadcrumb-sep hidden"><i class="icon-chevron-right"></i></span>
+                <button type="button" id="btn-nav-overview" class="breadcrumb-link hidden">
+                    <i class="icon-layout-grid"></i>
+                    <span>Overview</span>
+                </button>
+                <span id="breadcrumb-sep-view" class="breadcrumb-sep hidden"><i class="icon-chevron-right"></i></span>
+                <span id="breadcrumb-current" class="breadcrumb-current"></span>
+            </nav>
+
+            <div class="graph-topbar">
+                <div id="toolbar" class="toolbar disabled">
+                <button id="btn-add-node" type="button" class="btn btn-tool" title="Add test step (double-click canvas)">
+                    <i class="icon-circle-plus"></i>
+                    <span>Step</span>
+                </button>
+                <button id="btn-add-subproject" type="button" class="btn btn-tool hidden" title="Add test module to overview">
+                    <i class="icon-folder-plus"></i>
+                    <span>Module</span>
+                </button>
+                <button id="btn-copy-graph" type="button" class="btn btn-tool" title="Copy selection (Ctrl+C)">
+                    <i class="icon-clipboard"></i>
+                    <span>Copy</span>
+                </button>
+                <button id="btn-paste-graph" type="button" class="btn btn-tool" title="Paste (Ctrl+V)">
+                    <i class="icon-clipboard-paste"></i>
+                    <span>Paste</span>
+                </button>
+                <button id="btn-duplicate" type="button" class="btn btn-tool" title="Duplicate selection in place">
+                    <i class="icon-copy-plus"></i>
+                    <span>Duplicate</span>
+                </button>
+                <button id="btn-add-group" type="button" class="btn btn-tool" title="Group selected steps in a titled rectangle">
+                    <i class="icon-group"></i>
+                    <span>Group</span>
+                </button>
+                <button id="btn-ungroup" type="button" class="btn btn-tool" title="Remove group around selected steps">
+                    <i class="icon-ungroup"></i>
+                    <span>Ungroup</span>
+                </button>
+                <button id="btn-add-output" type="button" class="btn btn-tool hidden" title="Add exit node — link to other modules or end flow">
+                    <i class="icon-log-out"></i>
+                    <span>Exit</span>
+                </button>
+                <button id="btn-add-edge" type="button" class="btn btn-tool" title="Link steps: drag + handle or click twice">
+                    <i class="icon-link-2"></i>
+                    <span>Dependency</span>
+                </button>
+                <select id="default-dependency" class="toolbar-select" title="Default dependency for new links"></select>
+                <div class="toolbar-divider"></div>
+                <button id="btn-undo" type="button" class="btn btn-tool" title="Undo (Ctrl+Z)" disabled>
+                    <i class="icon-undo-2"></i>
+                    <span>Undo</span>
+                </button>
+                <button id="btn-redo" type="button" class="btn btn-tool" title="Redo (Ctrl+Y)" disabled>
+                    <i class="icon-redo-2"></i>
+                    <span>Redo</span>
+                </button>
+                <button id="btn-search" type="button" class="btn btn-tool" title="Search in scope (Ctrl+F)">
+                    <i class="icon-search"></i>
+                    <span>Search</span>
+                </button>
+                <button id="btn-fit" type="button" class="btn btn-tool" title="Fit view">
+                    <i class="icon-maximize-2"></i>
+                    <span>Fit</span>
+                </button>
+                <button id="btn-read-node" type="button" class="btn btn-tool" title="Read selected step (test sheet view)">
+                    <i class="icon-eye"></i>
+                    <span>Read</span>
+                </button>
+                <div class="toolbar-divider"></div>
+                <button id="btn-overview" type="button" class="btn btn-tool hidden" title="Go to test modules overview">
+                    <i class="icon-layout-grid"></i>
+                    <span>Overview</span>
+                </button>
+                <button id="btn-delete" type="button" class="btn btn-tool btn-danger-soft" title="Delete selection">
+                    <i class="icon-trash-2"></i>
+                    <span>Delete</span>
+                </button>
+            </div>
+
+            <div class="graph-topbar-actions">
+                <span id="save-indicator" class="save-indicator hidden">Unsaved changes</span>
+                <button id="btn-save" type="button" class="btn btn-save" title="Save now (Ctrl+S)">
+                    <i class="icon-save"></i>
+                    <span>Save</span>
+                </button>
+            </div>
+        </div>
+        </header>
+
+        <div id="network"></div>
+
+        <div id="overview-edge-legend" class="overview-edge-legend hidden" aria-label="Overview link legend">
+            <span class="overview-legend-item overview-legend-manual">
+                <span class="overview-legend-line"></span>
+                Module dependency
+            </span>
+        </div>
+
+        <div id="overview-empty" class="overview-empty hidden">
+            <i class="icon-folder-tree"></i>
+            <h3>Test modules overview</h3>
+            <p>Each module is a separate test flow. Link them to show how areas depend on each other.</p>
+            <button type="button" id="overview-empty-add" class="btn btn-primary">
+                <i class="icon-folder-plus"></i>
+                <span>Add first test module</span>
+            </button>
+        </div>
+
+        <div id="graph-empty" class="graph-empty hidden" aria-hidden="true">
+            <i class="icon-map"></i>
+            <h2>No test scope open</h2>
+            <p>Create or select a test scope to map features, steps, inputs, assertions, and test data.</p>
+        </div>
+
+        <div id="status-bar">
+            <i class="icon-info"></i>
+            <span id="status-text">Ready</span>
+        </div>
+    </main>
+
+    <aside id="details-panel">
+        <div id="node-editor-sidebar-mount" class="node-editor-mount">
+            <div id="node-editor-shell" class="node-editor-shell">
+        <header class="panel-header">
+            <div class="panel-title">
+                <span class="panel-icon"><i class="icon-box"></i></span>
+                <div>
+                    <h2 id="node-editor-title">Test step editor</h2>
+                    <p class="panel-sub">Test data, UI targets, actions, and assertions</p>
+                </div>
+            </div>
+            <button type="button" id="node-editor-close" class="btn btn-icon node-editor-close-btn hidden" aria-label="Close editor">
+                <i class="icon-x"></i>
+            </button>
+        </header>
+
+        <div id="panel-tabs" class="panel-tabs hidden">
+            <button type="button" class="panel-tab" data-tab="edit"><i class="icon-pencil"></i> Edit</button>
+            <button type="button" class="panel-tab active" data-tab="read"><i class="icon-eye"></i> Read</button>
+            <a id="btn-open-read-page" class="panel-tab-link" href="#" target="_blank" title="Open full read page"><i class="icon-external-link"></i></a>
+        </div>
+
+        <div id="scope-meta-panel" class="scope-meta-panel hidden">
+            <div id="scope-verified-lock-banner" class="scope-verified-lock-banner hidden" role="status">
+                <p><i class="icon-lock"></i> This scope is complete. Graph and test content are locked.</p>
+                <button type="button" id="btn-verified-unlock" class="btn btn-ghost btn-sm">Unlock editing</button>
+            </div>
+            <div id="scope-verified-unlocked-banner" class="scope-verified-lock-banner is-unlocked hidden" role="status">
+                <p><i class="icon-unlock"></i> Complete scope unlocked for editing in this browser session.</p>
+                <button type="button" id="btn-verified-relock" class="btn btn-ghost btn-sm">Re-lock</button>
+            </div>
+            <div class="scope-meta-fields">
+                <label for="scope-name-input">Scope name</label>
+                <input id="scope-name-input" type="text" placeholder="Scope name" autocomplete="off">
+                <label for="scope-desc-input">Scope description</label>
+                <input id="scope-desc-input" type="text" placeholder="Description">
+                <label for="scope-release-input">Release / sprint</label>
+                <input id="scope-release-input" type="text" placeholder="Release or sprint">
+                <label for="scope-ci-input">CI pipeline URL <span class="label-optional">(planned)</span></label>
+                <input id="scope-ci-input" type="url" placeholder="Pipeline URL">
+                <div class="scope-status-row">
+                    <span class="scope-status-label">Scope status</span>
+                    <div class="scope-status-actions">
+                        <button type="button" id="scope-status-complete" class="btn btn-ghost btn-sm scope-status-btn" data-scope-status="complete">
+                            <i class="icon-check-circle"></i> Complete
+                        </button>
+                        <button type="button" id="scope-status-in-progress" class="btn btn-ghost btn-sm scope-status-btn" data-scope-status="in_progress">
+                            <i class="icon-loader"></i> In progress
+                        </button>
+                        <button type="button" id="scope-status-not-complete" class="btn btn-ghost btn-sm scope-status-btn" data-scope-status="not_complete">
+                            <i class="icon-x-circle"></i> Not complete
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="changelog-block">
+                <label for="changelog-input">Activity log</label>
+                <p class="scope-meta-hint">Automatic traceability entries and manual notes. Set your name in Settings.</p>
+                <textarea id="changelog-input" rows="3" placeholder="Add a manual note…"></textarea>
+                <button type="button" id="btn-add-changelog" class="btn btn-ghost btn-block">
+                    <i class="icon-plus"></i> Add entry
+                </button>
+                <div id="changelog-list" class="changelog-list"></div>
+            </div>
+        </div>
+
+        <div id="node-empty" class="panel-empty">
+            <i class="icon-pointer"></i>
+            <p>Select a test step to edit, a dependency to configure, or drag the + handle to connect steps.</p>
+        </div>
+
+        <form id="node-form" class="hidden">
+            <div class="meta-card">
+                <label for="node-label"><i class="icon-tag"></i> Step name</label>
+                <input id="node-label" type="text" autocomplete="off" placeholder="Step name">
+
+                <div id="node-type-wrap">
+                    <label for="node-type"><i class="icon-layers"></i> Step type</label>
+                    <div class="type-pills" id="type-pills">
+                    <button type="button" data-type="feature"><i class="icon-zap"></i> Feature</button>
+                    <button type="button" data-type="step"><i class="icon-footprints"></i> Test step</button>
+                    <button type="button" data-type="action"><i class="icon-mouse-pointer-click"></i> UI action</button>
+                    <button type="button" data-type="input"><i class="icon-text-cursor-input"></i> Test input</button>
+                    <button type="button" data-type="coords"><i class="icon-crosshair"></i> UI target</button>
+                    <button type="button" data-type="check"><i class="icon-check-check"></i> Assertion</button>
+                    <button type="button" data-type="output"><i class="icon-log-out"></i> Module exit</button>
+                </div>
+                </div>
+
+                <div id="output-targets-section" class="output-targets-section hidden">
+                    <label><i class="icon-share-2"></i> Links to other modules</label>
+                    <p class="output-targets-hint">Link to other modules (shown on overview) or leave empty for a local flow end.</p>
+                    <div id="output-targets-list" class="output-targets-list"></div>
+                    <button type="button" id="btn-add-output-target" class="btn btn-ghost btn-sm btn-block">
+                        <i class="icon-plus"></i> Add module link
+                    </button>
+                </div>
+                <input id="node-type" type="hidden" value="feature">
+
+                <div id="tags-section">
+                    <div class="field-label-row">
+                        <label><i class="icon-tags"></i> Tags</label>
+                        <button type="button" id="viewer-lock-tags" class="viewer-lock-btn" aria-pressed="true" title="Tags visible in Read view — click to hide">
+                            <i class="icon-lock-open"></i>
+                        </button>
+                    </div>
+                    <div id="tags-input"></div>
+                </div>
+
+                <div id="notes-section">
+                    <div class="field-label-row">
+                        <label for="node-notes"><i class="icon-sticky-note"></i> Test notes</label>
+                        <button type="button" id="viewer-lock-notes" class="viewer-lock-btn" aria-pressed="true" title="Notes visible in Read view — click to hide">
+                            <i class="icon-lock-open"></i>
+                        </button>
+                    </div>
+                    <textarea id="node-notes" rows="2" placeholder="Notes"></textarea>
+                </div>
+
+                <div id="subproject-block" class="subproject-block hidden">
+                    <div class="field-label-row">
+                        <label for="subproject-desc"><i class="icon-file-text"></i> Module scope</label>
+                        <button type="button" id="viewer-lock-description" class="viewer-lock-btn" aria-pressed="true" title="Description visible in Read view — click to hide">
+                            <i class="icon-lock-open"></i>
+                        </button>
+                    </div>
+                    <textarea id="subproject-desc" rows="2" placeholder="Module scope"></textarea>
+                    <button type="button" id="btn-open-subproject" class="btn btn-primary btn-block subproject-open-btn">
+                        <i class="icon-folder-open"></i>
+                        <span>Open module test flow</span>
+                    </button>
+                    <p class="subproject-hint">Double-click the module on the canvas to open its steps.</p>
+                </div>
+
+                <div id="module-step-order-block" class="module-step-order-block hidden">
+                    <label><i class="icon-list-ordered"></i> Step export order</label>
+                    <p class="module-step-order-hint">Drag steps to set the order used in Excel export.</p>
+                    <div id="module-step-order-list"></div>
+                </div>
+            </div>
+
+            <div class="data-board">
+                <header class="data-board-header">
+                    <div class="data-board-header-row">
+                        <h3><i class="icon-table"></i> Test data sheet</h3>
+                        <button type="button" id="btn-add-table-field" class="btn btn-primary btn-sm data-board-table-btn" title="Add a table field (paste from Excel with Ctrl+V)">
+                            <i class="icon-table"></i> Add table
+                        </button>
+                    </div>
+                    <span class="data-board-hint">Inputs, API, UI actions, assertions, tables, environment, and more</span>
+                </header>
+                <div id="section-presets" class="section-presets"></div>
+                <div id="sections-root"></div>
+            </div>
+        </form>
+
+        <div id="node-reader-inline" class="hidden"></div>
+
+        <form id="edge-form" class="hidden">
+            <div id="edge-cross-module-panel" class="meta-card hidden">
+                <label><i class="icon-log-out"></i> Cross-module exit link</label>
+                <p id="edge-cross-module-text" class="edge-cross-module-text"></p>
+                <p class="export-section-hint">Generated from a <strong>Module exit</strong> step inside a module. Edit the exit node in that module to change targets.</p>
+            </div>
+            <div id="edge-normal-panel" class="meta-card">
+                <label><i class="icon-link-2"></i> Step dependency</label>
+                <p class="edge-summary">
+                    <span id="edge-from-label">—</span>
+                    <i class="icon-arrow-right edge-arrow"></i>
+                    <span id="edge-to-label">—</span>
+                </p>
+
+                <label><i class="icon-git-branch"></i> Dependency type</label>
+                <div class="dep-pills" id="dep-pills"></div>
+                <p class="dep-hint" id="dep-hint"></p>
+                <button id="btn-delete-group-edge" type="button" class="btn btn-danger-soft btn-block hidden">
+                    <i class="icon-trash-2"></i>
+                    <span>Delete this link</span>
+                </button>
+            </div>
+        </form>
+            </div>
+        </div>
+    </aside>
+
+    <div id="node-editor-overlay" class="modal-overlay hidden" aria-hidden="true">
+        <div class="modal modal-node-editor" role="dialog" aria-labelledby="node-editor-title">
+            <div id="node-editor-popup-mount" class="node-editor-mount"></div>
+        </div>
+    </div>
+
+    <div id="modal-overlay" class="modal-overlay hidden">
+        <div class="modal modal-dialog" role="dialog" aria-labelledby="modal-title">
+            <header class="modal-header modal-header-dialog">
+                <h3 id="modal-title"><i class="icon-folder-plus"></i> New test scope</h3>
+                <button id="modal-close" type="button" class="btn btn-icon" aria-label="Close">
+                    <i class="icon-x"></i>
+                </button>
+            </header>
+            <form id="modal-form">
+                <div class="modal-body">
+                    <div class="field">
+                        <label for="project-name-input">Test scope name</label>
+                        <input id="project-name-input" type="text" placeholder="Scope name" required autofocus>
+                        <small class="field-hint">Letters, numbers, hyphens and underscores only.</small>
+                    </div>
+                    <div class="field">
+                        <label for="project-template-input">Template</label>
+                        <select id="project-template-input">
+                            <option value="empty">Empty scope</option>
+                            <option value="regression">Standard regression</option>
+                            <option value="smoke">Smoke test</option>
+                        </select>
+                        <small class="field-hint">Pre-filled modules and steps for faster setup.</small>
+                    </div>
+                    <div class="field">
+                        <label for="project-desc-input">Scope description <span class="label-optional">(optional)</span></label>
+                        <input id="project-desc-input" type="text" placeholder="Description">
+                    </div>
+                </div>
+                <div class="modal-actions modal-actions-dialog">
+                    <button type="button" id="modal-cancel" class="btn btn-ghost">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="icon-arrow-right"></i>
+                        Open
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="unsaved-overlay" class="modal-overlay hidden">
+        <div class="modal modal-dialog" role="dialog" aria-labelledby="unsaved-title">
+            <header class="modal-header modal-header-dialog">
+                <h3 id="unsaved-title"><i class="icon-alert-triangle"></i> Unsaved changes</h3>
+            </header>
+            <div class="modal-body">
+                <p id="unsaved-message" class="modal-message">You have unsaved changes. Save before leaving?</p>
+            </div>
+            <div class="modal-actions modal-actions-dialog">
+                <button type="button" class="btn btn-ghost" data-unsaved-cancel>Cancel</button>
+                <button type="button" class="btn btn-ghost" data-unsaved-discard>Don't save</button>
+                <button type="button" class="btn btn-primary" data-unsaved-save>
+                    <i class="icon-save"></i>
+                    Save
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirm-overlay" class="modal-overlay hidden">
+        <div class="modal modal-dialog" role="dialog" aria-labelledby="confirm-title">
+            <header class="modal-header modal-header-dialog">
+                <h3 id="confirm-title"><i class="icon-help-circle"></i> Confirm</h3>
+            </header>
+            <div class="modal-body">
+                <p id="confirm-message" class="modal-message"></p>
+            </div>
+            <div class="modal-actions modal-actions-dialog">
+                <button type="button" class="btn btn-ghost" data-confirm-cancel>Cancel</button>
+                <button type="button" class="btn btn-primary" data-confirm-ok>Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="delete-overlay" class="modal-overlay hidden">
+        <div class="modal modal-dialog" role="dialog" aria-labelledby="delete-dialog-title">
+            <header class="modal-header modal-header-dialog">
+                <h3 id="delete-dialog-title"><i class="icon-trash-2"></i> Delete selection</h3>
+            </header>
+            <div class="modal-body">
+                <p id="delete-dialog-message" class="modal-message"></p>
+                <p id="delete-dialog-hint" class="field-hint"></p>
+            </div>
+            <div class="modal-actions modal-actions-dialog delete-dialog-actions">
+                <button type="button" class="btn btn-ghost" data-delete-cancel>Cancel</button>
+                <button type="button" class="btn btn-ghost" data-delete-node>Remove from overview</button>
+                <button type="button" class="btn btn-danger" data-delete-module>Delete module</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="prompt-overlay" class="modal-overlay hidden">
+        <div class="modal modal-dialog" role="dialog" aria-labelledby="prompt-title">
+            <header class="modal-header modal-header-dialog">
+                <h3 id="prompt-title"><i class="icon-edit-3"></i> Input</h3>
+                <button type="button" class="btn btn-icon" data-prompt-close aria-label="Close">
+                    <i class="icon-x"></i>
+                </button>
+            </header>
+            <div class="modal-body">
+                <div class="field">
+                    <label id="prompt-label" for="prompt-input">Name</label>
+                    <input id="prompt-input" type="text" autocomplete="off">
+                    <small id="prompt-hint" class="field-hint hidden"></small>
+                </div>
+            </div>
+            <div class="modal-actions modal-actions-dialog">
+                <button type="button" class="btn btn-ghost" data-prompt-cancel>Cancel</button>
+                <button type="button" class="btn btn-primary" data-prompt-ok>OK</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="group-overlay" class="modal-overlay hidden">
+        <div class="modal modal-dialog" role="dialog" aria-labelledby="group-dialog-title">
+            <header class="modal-header modal-header-dialog">
+                <h3 id="group-dialog-title"><i class="icon-group"></i> Create group</h3>
+                <button type="button" class="btn btn-icon" data-group-close aria-label="Close">
+                    <i class="icon-x"></i>
+                </button>
+            </header>
+            <div class="modal-body">
+                <div class="field">
+                    <label for="group-title-input"><i class="icon-tag"></i> Group title</label>
+                    <input id="group-title-input" type="text" autocomplete="off" placeholder="e.g. Login flow">
+                    <small class="field-hint">A rectangle will wrap the selected steps on the canvas.</small>
+                </div>
+                <div class="field">
+                    <span class="field-label"><i class="icon-palette"></i> Zone color</span>
+                    <div id="group-color-picker" class="group-color-picker"></div>
+                </div>
+            </div>
+            <div class="modal-actions modal-actions-dialog">
+                <button type="button" class="btn btn-ghost" data-group-cancel>Cancel</button>
+                <button type="button" class="btn btn-primary" data-group-ok>Create group</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="search-overlay" class="modal-overlay hidden">
+        <div class="modal modal-search" role="dialog" aria-labelledby="search-title">
+            <header class="modal-header modal-header-dialog">
+                <h3 id="search-title"><i class="icon-search"></i> Search in scope</h3>
+                <button type="button" id="search-close" class="btn btn-icon" aria-label="Close">
+                    <i class="icon-x"></i>
+                </button>
+            </header>
+            <div class="modal-body">
+                <div class="field">
+                    <label for="search-input">Find step, field, tag, or value</label>
+                    <input id="search-input" type="search" autocomplete="off" placeholder="Search">
+                </div>
+                <div id="search-results" class="search-results">
+                    <p class="search-empty">Type at least 2 characters to search the active test scope.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="export-overlay" class="modal-overlay hidden">
+        <div class="modal modal-lg" role="dialog" aria-labelledby="export-title">
+            <header class="modal-header modal-header-lg">
+                <div>
+                    <h3 id="export-title"><i class="icon-share-2"></i> Import / Export</h3>
+                    <p class="modal-lead">Export test scopes to Excel, import team bundles, or merge workspaces.</p>
+                </div>
+                <button id="export-close" type="button" class="btn btn-icon" aria-label="Close">
+                    <i class="icon-x"></i>
+                </button>
+            </header>
+
+            <div class="export-tabs">
+                <button type="button" class="export-tab active" data-export-tab="export">
+                    <i class="icon-download"></i> Export Excel
+                </button>
+                <button type="button" class="export-tab" data-export-tab="bundle">
+                    <i class="icon-users"></i> Team bundle
+                </button>
+            </div>
+
+            <div class="export-body">
+                <div class="export-panel" data-export-panel="export">
+                    <div class="export-grid">
+                        <section class="export-section">
+                            <header class="export-section-header">
+                                <h4><i class="icon-folders"></i> Test scopes</h4>
+                                <div class="export-section-actions">
+                                    <button type="button" id="export-select-current" class="btn btn-ghost btn-xs">Current</button>
+                                    <button type="button" id="export-select-all" class="btn btn-ghost btn-xs">All</button>
+                                    <button type="button" id="export-select-none" class="btn btn-ghost btn-xs">None</button>
+                                </div>
+                            </header>
+                            <p class="export-section-hint">One Excel sheet per selected scope. Multiple scopes → one workbook.</p>
+                            <div id="export-scope-list" class="export-scope-list"></div>
+                        </section>
+
+                        <section class="export-section">
+                            <header class="export-section-header">
+                                <h4><i class="icon-sliders-horizontal"></i> Export content</h4>
+                            </header>
+                            <p class="export-section-hint">Each module has clear tables: steps, test data, and dependencies.</p>
+                            <div id="export-options" class="export-options"></div>
+                        </section>
+                    </div>
+                </div>
+
+                <div class="export-panel hidden" data-export-panel="bundle">
+                    <div class="export-grid">
+                        <section class="export-section">
+                            <header class="export-section-header">
+                                <h4><i class="icon-download"></i> Export team bundle</h4>
+                            </header>
+                            <p class="export-section-hint">
+                                ZIP folder with <strong>JSON per scope</strong> and <strong>screenshot files</strong>
+                                for sharing with another DATA GAME user.
+                            </p>
+                            <label class="export-option-item">
+                                <input type="checkbox" id="bundle-export-all" checked>
+                                <span class="export-option-body">
+                                    <span class="export-option-label">Export all scopes</span>
+                                    <span class="export-option-hint">Uncheck to pick specific scopes below</span>
+                                </span>
+                            </label>
+                            <div id="bundle-scope-list" class="export-scope-list hidden"></div>
+                            <button type="button" id="bundle-export-run" class="btn btn-primary btn-block">
+                                <i class="icon-download"></i> Export team bundle (.zip)
+                            </button>
+                        </section>
+                        <section class="export-section">
+                            <header class="export-section-header">
+                                <h4><i class="icon-upload"></i> Import team bundle</h4>
+                            </header>
+                            <p class="export-section-hint">
+                                Upload a team bundle. The app compares each scope, module, and step,
+                                then lets you accept changes in a tree before applying.
+                            </p>
+                            <label class="import-file-label" for="bundle-import-file">
+                                <i class="icon-upload"></i>
+                                <span id="bundle-import-file-label">Choose team bundle (.zip)</span>
+                                <input id="bundle-import-file" type="file" accept=".zip,application/zip">
+                            </label>
+                        </section>
+                        <section class="export-section">
+                            <header class="export-section-header">
+                                <h4><i class="icon-git-merge"></i> Merge from workspace</h4>
+                            </header>
+                            <p class="export-section-hint">
+                                Compare another local workspace with the <strong>active</strong> one and merge
+                                scopes online — same rigorous diff tree as team bundle import.
+                            </p>
+                            <label for="merge-source-profile">Source workspace</label>
+                            <select id="merge-source-profile" class="export-select">
+                                <option value="">Select workspace…</option>
+                            </select>
+                            <label class="export-option-item">
+                                <input type="checkbox" id="merge-all-scopes" checked>
+                                <span class="export-option-body">
+                                    <span class="export-option-label">All scopes from source</span>
+                                    <span class="export-option-hint">Uncheck to pick specific scopes below</span>
+                                </span>
+                            </label>
+                            <div id="merge-scope-list" class="export-scope-list hidden"></div>
+                            <button type="button" id="merge-workspace-run" class="btn btn-primary btn-block">
+                                <i class="icon-git-compare"></i> Compare and review merge
+                            </button>
+                        </section>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-actions modal-actions-lg">
+                <button type="button" id="export-cancel" class="btn btn-ghost">Cancel</button>
+                <button type="button" id="export-run" class="btn btn-primary" data-action-export>
+                    <i class="icon-download"></i><span>Export Excel</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="bundle-review-overlay" class="modal-overlay hidden">
+        <div class="modal modal-xl" role="dialog" aria-labelledby="bundle-review-title">
+            <header class="modal-header modal-header-lg">
+                <div>
+                    <h3 id="bundle-review-title"><i class="icon-git-compare"></i> Review team bundle import</h3>
+                    <p class="modal-lead">Compare incoming scopes with your workspace and choose what to apply.</p>
+                </div>
+                <button type="button" id="bundle-review-close" class="btn btn-icon" aria-label="Close">
+                    <i class="icon-x"></i>
+                </button>
+            </header>
+            <div class="bundle-review-toolbar">
+                <div id="bundle-review-summary" class="bundle-review-summary"></div>
+                <div class="bundle-review-actions">
+                    <button type="button" id="bundle-review-select-changes" class="btn btn-ghost btn-xs">Changed only</button>
+                    <button type="button" id="bundle-review-select-all" class="btn btn-ghost btn-xs">Select all</button>
+                </div>
+            </div>
+            <div id="bundle-review-tree" class="bundle-review-tree"></div>
+            <div class="modal-actions modal-actions-lg">
+                <button type="button" id="bundle-review-cancel" class="btn btn-ghost">Cancel</button>
+                <button type="button" id="bundle-review-apply" class="btn btn-primary">
+                    <i class="icon-check"></i><span>Apply selected changes</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script type="module" src="js/app.js?v=1.0.1"></script>
+</body>
+</html>
