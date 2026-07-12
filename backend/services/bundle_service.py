@@ -15,12 +15,6 @@ from typing import Any
 
 from backend.runtime import get_attachment_service, get_profile_paths, get_project_service
 from backend.services.excel_format import normalize_project, resolve_attachment_path
-from backend.services.scope_layout_service import (
-    BUNDLE_LAYOUT_FILENAME,
-    ScopeLayoutService,
-    filter_layout_for_scopes,
-    merge_imported_layout,
-)
 
 BUNDLE_FORMAT = "data-game-bundle"
 BUNDLE_VERSION = "1.1"
@@ -344,15 +338,7 @@ class BundleExportService:
                 "exportedAt": _utc_now(),
                 "scopes": exported_scopes,
                 "attachments": sorted(all_attachments),
-                "scopeLayout": True,
             }
-            layout_service = ScopeLayoutService(get_profile_paths())
-            layout = layout_service.load_layout(names)
-            filtered_layout = filter_layout_for_scopes(layout, names)
-            archive.writestr(
-                BUNDLE_LAYOUT_FILENAME,
-                json.dumps(filtered_layout, ensure_ascii=False, indent=2).encode("utf-8"),
-            )
             archive.writestr(
                 "manifest.json",
                 json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"),
@@ -490,16 +476,9 @@ class BundleImportService:
             "scopes": sorted(incoming.keys()),
             "attachments": sorted(bundled_attachments.keys()),
             "sourceProfile": source,
-            "scopeLayout": True,
         }
         with open(os.path.join(root, "manifest.json"), "w", encoding="utf-8") as handle:
             json.dump(manifest, handle, ensure_ascii=False, indent=2)
-
-        source_layout_service = ScopeLayoutService(source_paths)
-        source_layout = source_layout_service.load_layout(names)
-        filtered_layout = filter_layout_for_scopes(source_layout, names)
-        with open(os.path.join(root, BUNDLE_LAYOUT_FILENAME), "w", encoding="utf-8") as handle:
-            json.dump(filtered_layout, handle, ensure_ascii=False, indent=2)
 
         return bundle_id, incoming
 
@@ -560,36 +539,10 @@ class BundleImportService:
                 merged = remap_attachment_urls(merged, self._install_attachments(bundle, merged))
                 self.projects.save_project(scope_name, merged, revive_deleted=True)
                 applied.append(scope_name)
-
-            if applied:
-                self._apply_bundle_layout(root, applied)
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
         return {"applied": applied, "count": len(applied)}
-
-    def _apply_bundle_layout(self, bundle_root: str, applied_scope_names: list[str]) -> None:
-        layout_path = os.path.join(bundle_root, BUNDLE_LAYOUT_FILENAME)
-        if not os.path.isfile(layout_path):
-            return
-
-        try:
-            with open(layout_path, encoding="utf-8") as handle:
-                incoming_layout = json.load(handle)
-        except (OSError, json.JSONDecodeError):
-            return
-
-        paths = get_profile_paths()
-        layout_service = ScopeLayoutService(paths)
-        all_names = [row["name"] for row in self.projects.list_projects()]
-        local_layout = layout_service.load_layout(all_names)
-        merged_layout = merge_imported_layout(
-            local_layout,
-            incoming_layout,
-            applied_scope_names,
-            all_names,
-        )
-        layout_service.save_layout(merged_layout, all_names)
 
     def _install_attachments(self, bundle: dict, payload: dict) -> dict[str, str]:
         needed = collect_attachment_filenames(payload)

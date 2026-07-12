@@ -1,10 +1,8 @@
 import {
     applyLayoutMove,
-    matchesScopeFilters,
     normalizeScopeLayout,
     toggleFolderCollapsed,
 } from "./scope-layout.js";
-import { SCOPE_STATUS } from "./scope-changelog.js";
 
 function escapeHtml(text) {
     return String(text ?? "")
@@ -14,50 +12,11 @@ function escapeHtml(text) {
         .replace(/"/g, "&quot;");
 }
 
-function buildScopeActionsHtml(projectName, { pinned = false, archived = false } = {}) {
-    if (archived) {
-        return `
-            <button type="button"
-                class="scope-item-action scope-item-unarchive"
-                data-scope-name="${escapeHtml(projectName)}"
-                title="Restore to sidebar"
-                aria-label="Restore to sidebar">
-                <i class="icon-archive-restore"></i>
-            </button>`;
-    }
-    return `
-        <button type="button"
-            class="scope-item-action scope-item-pin${pinned ? " is-active" : ""}"
-            data-scope-name="${escapeHtml(projectName)}"
-            title="${pinned ? "Unpin scope" : "Pin scope"}"
-            aria-label="${pinned ? "Unpin scope" : "Pin scope"}">
-            <i class="icon-pin"></i>
-        </button>
-        <button type="button"
-            class="scope-item-action scope-item-archive"
-            data-scope-name="${escapeHtml(projectName)}"
-            title="Archive scope"
-            aria-label="Archive scope">
-            <i class="icon-archive"></i>
-        </button>`;
-}
-
-function buildScopeItemHtml(project, status, options = {}) {
-    const {
-        nested = false,
-        compact = false,
-        pinned = false,
-        archived = false,
-    } = options;
+function buildScopeItemHtml(project, status, { nested = false } = {}) {
     const nestedClass = nested ? " project-item--nested" : "";
-    const compactClass = compact ? " project-item--compact" : "";
-    const meta = compact
-        ? ""
-        : `<span class="project-meta">${project.nodeCount} steps · ${project.edgeCount} dependencies</span>`;
-
     return `
         <button type="button"
-            class="project-item${nestedClass}${compactClass}"
+            class="project-item${nestedClass}"
             data-drag-kind="scope"
             data-drag-id="${escapeHtml(project.name)}"
             data-scope-name="${escapeHtml(project.name)}">
@@ -74,30 +33,23 @@ function buildScopeItemHtml(project, status, options = {}) {
                         <span class="project-name">${escapeHtml(project.name)}</span>
                         ${status}
                     </span>
-                    <span class="scope-item-actions">${buildScopeActionsHtml(project.name, { pinned, archived })}</span>
                 </div>
-                ${meta}
+                <span class="project-meta">
+                    ${project.nodeCount} steps · ${project.edgeCount} dependencies
+                </span>
             </div>
         </button>`;
 }
 
-function buildFolderHtml(folder, projectsByName, renderBadge, collapsed, filters, getProjectScopeStatus) {
+function buildFolderHtml(folder, projectsByName, renderBadge, collapsed) {
     const scopesHtml = folder.scopes.map((name) => {
         const project = projectsByName.get(name);
         if (!project) {
             return "";
         }
-        const statusValue = getProjectScopeStatus(project);
-        if (!matchesScopeFilters(project, statusValue, filters)) {
-            return "";
-        }
         const status = renderBadge(project);
         return buildScopeItemHtml(project, status, { nested: true });
     }).join("");
-
-    if (!scopesHtml) {
-        return "";
-    }
 
     return `
         <div class="scope-folder${collapsed ? " is-collapsed" : ""}"
@@ -144,20 +96,6 @@ function buildFolderHtml(folder, projectsByName, renderBadge, collapsed, filters
         </div>`;
 }
 
-function buildSectionHtml(title, icon, bodyHtml, { hidden = false, className = "" } = {}) {
-    if (!bodyHtml) {
-        return "";
-    }
-    return `
-        <section class="scope-list-section ${className}${hidden ? " hidden" : ""}">
-            <header class="scope-list-section-header">
-                <i class="${icon}"></i>
-                <span>${title}</span>
-            </header>
-            <div class="scope-list-section-body">${bodyHtml}</div>
-        </section>`;
-}
-
 export function renderScopeListTree({
     container,
     projects,
@@ -165,61 +103,19 @@ export function renderScopeListTree({
     activeName,
     renderScopeStatusBadgeHtml,
     getProjectScopeStatus,
-    filters = {},
 }) {
     const projectsByName = new Map(projects.map((project) => [project.name, project]));
     const normalized = normalizeScopeLayout(layout, projects.map((project) => project.name));
     const collapsed = new Set(normalized.collapsedFolderIds || []);
-    const pinnedSet = new Set(normalized.pinnedScopeNames || []);
-    const archivedSet = new Set(normalized.archivedScopeNames || []);
-    const recentNames = (normalized.recentScopeNames || []).filter((name) => !pinnedSet.has(name) && !archivedSet.has(name));
 
     const renderBadge = (project) => renderScopeStatusBadgeHtml(getProjectScopeStatus(project));
 
-    const pinnedHtml = (normalized.pinnedScopeNames || []).map((name) => {
-        const project = projectsByName.get(name);
-        if (!project || archivedSet.has(name)) {
-            return "";
-        }
-        const statusValue = getProjectScopeStatus(project);
-        if (!matchesScopeFilters(project, statusValue, filters)) {
-            return "";
-        }
-        return buildScopeItemHtml(project, renderBadge(project), { compact: true, pinned: true });
-    }).join("");
-
-    const recentHtml = recentNames.slice(0, 5).map((name) => {
-        const project = projectsByName.get(name);
-        if (!project) {
-            return "";
-        }
-        const statusValue = getProjectScopeStatus(project);
-        if (!matchesScopeFilters(project, statusValue, filters)) {
-            return "";
-        }
-        return buildScopeItemHtml(project, renderBadge(project), { compact: true });
-    }).join("");
-
-    const treeHtml = normalized.tree.map((node) => {
+    const html = normalized.tree.map((node) => {
         if (node.type === "folder") {
-            return buildFolderHtml(
-                node,
-                projectsByName,
-                renderBadge,
-                collapsed.has(node.id),
-                filters,
-                getProjectScopeStatus,
-            );
-        }
-        if (pinnedSet.has(node.name)) {
-            return "";
+            return buildFolderHtml(node, projectsByName, renderBadge, collapsed.has(node.id));
         }
         const project = projectsByName.get(node.name);
         if (!project) {
-            return "";
-        }
-        const statusValue = getProjectScopeStatus(project);
-        if (!matchesScopeFilters(project, statusValue, filters)) {
             return "";
         }
         return `
@@ -227,47 +123,15 @@ export function renderScopeListTree({
                 data-drop-container="root"
                 data-drop-kind="scope"
                 data-drop-id="${escapeHtml(node.name)}">
-                ${buildScopeItemHtml(project, renderBadge(project), { pinned: pinnedSet.has(node.name) })}
+                ${buildScopeItemHtml(project, renderBadge(project))}
             </div>`;
     }).join("");
 
-    const archivedHtml = (normalized.archivedScopeNames || []).map((name) => {
-        const project = projectsByName.get(name);
-        if (!project) {
-            return "";
-        }
-        const statusValue = getProjectScopeStatus(project);
-        if (!matchesScopeFilters(project, statusValue, filters)) {
-            return "";
-        }
-        return buildScopeItemHtml(project, renderBadge(project), { compact: true, archived: true });
-    }).join("");
-
-    const hasFilters = Boolean((filters.query || "").trim() || (filters.status && filters.status !== "all"));
-    const mainHtml = treeHtml || (hasFilters
-        ? `<div class="empty-state scope-list-empty-filter"><p>No scopes match your filters.</p></div>`
-        : "");
-
-    const html = [
-        buildSectionHtml("Pinned", "icon-pin", pinnedHtml, { className: "scope-list-section--pinned" }),
-        buildSectionHtml("Recent", "icon-history", recentHtml, { className: "scope-list-section--recent" }),
-        mainHtml
-            ? `<div class="scope-list-main">${mainHtml}</div>`
-            : (!pinnedHtml && !recentHtml && !archivedHtml
-                ? `<div class="empty-state"><i class="icon-inbox"></i><p>No test scopes yet.</p></div>`
-                : ""),
-        buildSectionHtml(
-            "Archived",
-            "icon-archive",
-            archivedHtml,
-            {
-                hidden: !normalized.showArchived,
-                className: "scope-list-section--archived",
-            },
-        ),
-    ].join("");
-
-    container.innerHTML = html;
+    container.innerHTML = html || `
+        <div class="empty-state">
+            <i class="icon-inbox"></i>
+            <p>No test scopes yet.</p>
+        </div>`;
 
     container.querySelectorAll(".project-item").forEach((item) => {
         if (item.dataset.scopeName === activeName) {
@@ -285,9 +149,6 @@ export function bindScopeListInteractions({
     onLayoutChange,
     onRenameFolder,
     onDeleteFolder,
-    onTogglePin,
-    onArchiveScope,
-    onUnarchiveScope,
     runWithUnsavedGuard,
 }) {
     let dragPayload = null;
@@ -309,12 +170,12 @@ export function bindScopeListInteractions({
     }
 
     function getRootItems() {
-        return [...container.querySelectorAll(".scope-list-main > .scope-list-root-item, .scope-list-main > .scope-folder")];
+        return [...container.querySelectorAll(":scope > .scope-list-root-item, :scope > .scope-folder")];
     }
 
     function resolveDropTarget(element) {
         const folderBody = element.closest("[data-drop-container]");
-        const mainList = container.querySelector(".scope-list-main") || container;
+        const projectList = container;
 
         if (folderBody?.dataset.dropContainer && folderBody.dataset.dropContainer !== "root") {
             const containerId = folderBody.dataset.dropContainer;
@@ -338,7 +199,7 @@ export function bindScopeListInteractions({
 
         const items = getRootItems();
         const row = element.closest(".scope-list-root-item, .scope-folder");
-        if (!row || !mainList.contains(row)) {
+        if (!row || row.parentElement !== projectList) {
             return { container: "root", index: items.length, mode: "before" };
         }
 
@@ -375,10 +236,9 @@ export function bindScopeListInteractions({
     });
 
     const dropZones = [
-        container.querySelector(".scope-list-main"),
         container,
         ...container.querySelectorAll("[data-drop-container]"),
-    ].filter(Boolean);
+    ];
 
     dropZones.forEach((zone) => {
         zone.addEventListener("dragover", (event) => {
@@ -387,6 +247,21 @@ export function bindScopeListInteractions({
             }
             event.preventDefault();
             zone.classList.add("drag-over");
+            const target = resolveDropTarget(event.target);
+            if (!target) {
+                return;
+            }
+            const marker = ensureDropMarker();
+            const row = event.target.closest(".scope-list-root-item, .scope-folder, .project-item");
+            if (row && row.parentElement) {
+                if (target.mode === "inside" && row.classList.contains("scope-folder-body")) {
+                    row.appendChild(marker);
+                } else if (target.index >= row.parentElement.children.length) {
+                    row.parentElement.appendChild(marker);
+                } else {
+                    row.parentElement.insertBefore(marker, row.parentElement.children[target.index] || null);
+                }
+            }
         });
 
         zone.addEventListener("dragleave", (event) => {
@@ -450,34 +325,13 @@ export function bindScopeListInteractions({
 
     container.querySelectorAll(".project-item[data-scope-name]").forEach((item) => {
         item.addEventListener("click", (event) => {
-            if (event.target.closest(".project-item-drag-handle, .scope-item-action")) {
+            if (event.target.closest(".project-item-drag-handle")) {
                 return;
             }
             const name = item.dataset.scopeName;
             runWithUnsavedGuard(async () => {
                 await onOpenScope(name);
             });
-        });
-    });
-
-    container.querySelectorAll(".scope-item-pin").forEach((button) => {
-        button.addEventListener("click", (event) => {
-            event.stopPropagation();
-            onTogglePin?.(button.dataset.scopeName);
-        });
-    });
-
-    container.querySelectorAll(".scope-item-archive").forEach((button) => {
-        button.addEventListener("click", (event) => {
-            event.stopPropagation();
-            onArchiveScope?.(button.dataset.scopeName);
-        });
-    });
-
-    container.querySelectorAll(".scope-item-unarchive").forEach((button) => {
-        button.addEventListener("click", (event) => {
-            event.stopPropagation();
-            onUnarchiveScope?.(button.dataset.scopeName);
         });
     });
 
@@ -515,5 +369,3 @@ export function bindScopeListInteractions({
         });
     });
 }
-
-export { SCOPE_STATUS };
