@@ -154,7 +154,31 @@ export const SCOPE_STATUS = {
     NOT_COMPLETE: "not_complete",
 };
 
+export const SCOPE_STATUS_META = {
+    [SCOPE_STATUS.COMPLETE]: { className: "is-complete", icon: "icon-circle-check" },
+    [SCOPE_STATUS.IN_PROGRESS]: { className: "is-in-progress", icon: "icon-circle-dashed", animated: true },
+    [SCOPE_STATUS.NOT_COMPLETE]: { className: "is-not-complete", icon: "icon-circle-x" },
+};
+
 const SCOPE_STATUS_VALUES = new Set(Object.values(SCOPE_STATUS));
+
+export function renderScopeStatusIconHtml(status) {
+    const meta = SCOPE_STATUS_META[status];
+    if (!meta) {
+        return "";
+    }
+    const animatedClass = meta.animated ? " scope-status-icon--progress" : "";
+    return `<i class="${meta.icon} scope-status-icon${animatedClass}"></i>`;
+}
+
+export function renderScopeStatusBadgeHtml(status) {
+    const meta = SCOPE_STATUS_META[status];
+    if (!meta) {
+        return "";
+    }
+    const label = scopeStatusLabel(status);
+    return `<span class="project-status-badge ${meta.className}" title="${label} scope" aria-label="${label}">${renderScopeStatusIconHtml(status)}</span>`;
+}
 
 export function normalizeScopeStatus(meta = {}) {
     if (SCOPE_STATUS_VALUES.has(meta.scopeStatus)) {

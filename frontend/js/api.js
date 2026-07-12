@@ -67,6 +67,20 @@ export async function fetchProjects() {
     return request(API_BASE);
 }
 
+export async function fetchScopeLayout() {
+    const data = await request("/api/workspace/scope-layout");
+    return data.layout;
+}
+
+export async function saveScopeLayout(layout) {
+    const data = await request("/api/workspace/scope-layout", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ layout }),
+    });
+    return data.layout;
+}
+
 export async function fetchProject(name) {
     return request(`${API_BASE}/${encodeURIComponent(name)}`);
 }

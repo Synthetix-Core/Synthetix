@@ -1,5 +1,45 @@
 import { syncNodeEditorPopupVisible } from "./node-editor-layout.js";
 
+let appLoadingSplashTimer = null;
+let appLoadingSplashVisible = false;
+
+export function scheduleAppLoadingSplash(delayMs = 350) {
+    clearTimeout(appLoadingSplashTimer);
+    appLoadingSplashTimer = setTimeout(() => showAppLoadingSplash(), delayMs);
+}
+
+export function showAppLoadingSplash() {
+    const splash = document.getElementById("app-loading-splash");
+    if (!splash || appLoadingSplashVisible || splash.dataset.done === "1") {
+        return;
+    }
+    appLoadingSplashVisible = true;
+    splash.classList.add("is-visible");
+    splash.setAttribute("aria-busy", "true");
+    splash.removeAttribute("aria-hidden");
+}
+
+export function hideAppLoadingSplash() {
+    clearTimeout(appLoadingSplashTimer);
+    appLoadingSplashTimer = null;
+
+    const splash = document.getElementById("app-loading-splash");
+    if (!splash) {
+        return;
+    }
+
+    splash.dataset.done = "1";
+    appLoadingSplashVisible = false;
+    splash.classList.remove("is-visible");
+    splash.classList.add("is-hiding");
+    splash.removeAttribute("aria-busy");
+    splash.setAttribute("aria-hidden", "true");
+
+    window.setTimeout(() => {
+        splash.classList.add("is-hidden");
+    }, 280);
+}
+
 export function toast(message, type = "info", duration = 3200) {
     const container = document.getElementById("toast-container");
     const icons = {
