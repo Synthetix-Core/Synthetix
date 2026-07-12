@@ -23,6 +23,15 @@ jobs:
   test:
     uses: ./.github/workflows/ci-tests.yml
 
+  quality-gate:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Placeholder quality gate
+        run: |
+          echo "Quality gate workflow referenced is not a reusable workflow;\
+                update the referenced workflow to use 'workflow_call'\
+                or inline the steps here."
+
   publish-release:
     name: Create GitHub release
     runs-on: ubuntu-22.04
@@ -30,20 +39,16 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     permissions:
       contents: write
-
     steps:
       - uses: actions/checkout@v4
-
       - name: Configure git
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-
       - name: Create and push tag
         run: |
           git tag "${{ github.event.inputs.tag_name }}"
           git push origin "${{ github.event.inputs.tag_name }}"
-
       - name: Create GitHub release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
