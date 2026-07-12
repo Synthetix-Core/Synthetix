@@ -70,7 +70,6 @@ jobs:
         working-directory: tests/e2e-tests
         run: npm test
       - name: Upload Playwright report
-        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
