@@ -8,9 +8,11 @@ import {
     deleteProject,
     fetchProject,
     fetchProjects,
+    fetchScopeLayout,
     renameProject,
     saveProject,
     saveProjectKeepalive,
+    saveScopeLayout,
 } from "./api.js";
 import {
     formatWorkspaceProfileLabel,
@@ -67,6 +69,8 @@ import {
     showGroupDialog,
     showPromptDialog,
     resetWorkspaceUi,
+    scheduleAppLoadingSplash,
+    hideAppLoadingSplash,
     toast,
 } from "./ui.js";
 
@@ -93,6 +97,9 @@ import {
     refreshChangelogListElement,
     removeChangelogEntry,
     SCOPE_STATUS,
+    SCOPE_STATUS_META,
+    renderScopeStatusBadgeHtml,
+    renderScopeStatusIconHtml,
     scopeStatusLabel,
     updateScopeCiUrl,
     updateScopeDescription,
@@ -101,6 +108,17 @@ import {
 } from "./scope-changelog.js";
 import { buildNodeOrderFromNodes, getStepPosition, orderModuleSteps, orderOverviewModules } from "./step-order.js";
 import { sanitizeGraphEdges } from "./edge-dedup.js";
+import {
+    addScopeToLayout,
+    createEmptyLayout,
+    createFolderInLayout,
+    deleteFolderFromLayout,
+    normalizeScopeLayout,
+    removeScopeFromLayout,
+    renameFolderInLayout,
+    renameScopeInLayout,
+} from "./scope-layout.js";
+import { bindScopeListInteractions, renderScopeListTree } from "./scope-list.js";
 
 const graph = new GraphManager("network");
 const store = new ProjectStore();
@@ -122,6 +140,7 @@ let formNodeId = null;
 let lastDeselectedNodeId = null;
 let historyCapturedForEdit = false;
 let popupManuallyClosed = false;
+let scopeLayout = createEmptyLayout();
 
 const ui = {
     projectList: document.getElementById("project-list"),
@@ -264,14 +283,10 @@ function syncScopeStatusUi() {
     ui.scopeStatusNotComplete?.classList.toggle("active", status === SCOPE_STATUS.NOT_COMPLETE);
 
     if (ui.currentProjectVerified && currentProjectName) {
-        const badgeMeta = {
-            [SCOPE_STATUS.COMPLETE]: { className: "is-complete", icon: "icon-check-circle" },
-            [SCOPE_STATUS.IN_PROGRESS]: { className: "is-in-progress", icon: "icon-loader" },
-            [SCOPE_STATUS.NOT_COMPLETE]: { className: "is-not-complete", icon: "icon-x-circle" },
-        }[status];
-        if (badgeMeta) {
-            ui.currentProjectVerified.className = `project-status-badge ${badgeMeta.className}`;
-            ui.currentProjectVerified.innerHTML = `<i class="${badgeMeta.icon}"></i>`;
+        const meta = SCOPE_STATUS_META[status];
+        if (meta) {
+            ui.currentProjectVerified.className = `project-status-badge ${meta.className}`;
+            ui.currentProjectVerified.innerHTML = renderScopeStatusIconHtml(status);
             ui.currentProjectVerified.title = `${scopeStatusLabel(status)} scope`;
             ui.currentProjectVerified.classList.remove("hidden");
             ui.currentProjectVerified.setAttribute("aria-hidden", "false");
@@ -292,19 +307,6 @@ function getProjectScopeStatus(project) {
         return normalizeScopeStatus({ scopeStatus: project.scopeStatus, verified: project.verified });
     }
     return normalizeScopeStatus({ verified: project?.verified });
-}
-
-function renderScopeStatusBadgeHtml(status) {
-    const badgeMeta = {
-        [SCOPE_STATUS.COMPLETE]: { className: "is-complete", icon: "icon-check-circle" },
-        [SCOPE_STATUS.IN_PROGRESS]: { className: "is-in-progress", icon: "icon-loader" },
-        [SCOPE_STATUS.NOT_COMPLETE]: { className: "is-not-complete", icon: "icon-x-circle" },
-    }[status];
-    if (!badgeMeta) {
-        return "";
-    }
-    const label = scopeStatusLabel(status);
-    return `<span class="project-status-badge ${badgeMeta.className}" title="${label} scope" aria-label="${label}"><i class="${badgeMeta.icon}"></i></span>`;
 }
 
 function updateProjectListScopeStatus(name, status) {
@@ -451,9 +453,12 @@ async function persistScopeRename() {
 
     try {
         await renameProject(currentProjectName, normalized, { editVerified: wantsVerifiedEditParam() });
+        const previousName = currentProjectName;
         logScopeActivity(`Scope renamed to "${normalized}".`);
         store.data.meta.name = normalized;
         currentProjectName = normalized;
+        scopeLayout = renameScopeInLayout(scopeLayout, previousName, normalized);
+        await persistScopeLayout(scopeLayout);
         sessionStorage.setItem("qa-active-project", normalized);
         ui.currentProjectTitle.textContent = normalized;
         if (ui.scopeNameInput) {
@@ -1286,6 +1291,8 @@ async function duplicateCurrentScope() {
         const payload = cloneScopePayload(store.exportPayload(currentProjectDescription), normalized);
         const sourceName = currentProjectName;
         await saveProject(normalized, payload, { revive: true });
+        scopeLayout = addScopeToLayout(scopeLayout, normalized);
+        await persistScopeLayout(scopeLayout);
         await refreshProjectList(normalized);
         await openProject(normalized, { force: true, revive: true });
         logScopeActivity(`Scope duplicated from "${sourceName}".`);
@@ -1879,9 +1886,21 @@ function restoreLaunchContext({ sub, node, view }) {
     clearLaunchParams();
 }
 
-async function refreshProjectList(activeName = currentProjectName) {
-    const projects = await fetchProjects();
-    ui.projectList.innerHTML = "";
+async function persistScopeLayout(layout, scopeNames = null) {
+    const names = scopeNames || (await fetchProjects()).map((project) => project.name);
+    scopeLayout = normalizeScopeLayout(layout, names);
+    try {
+        scopeLayout = await saveScopeLayout(scopeLayout);
+    } catch (error) {
+        toast(error.message || "Could not save scope organization.", "error");
+    }
+    return scopeLayout;
+}
+
+function renderScopeListUi(projects, activeName = currentProjectName) {
+    if (!ui.projectList) {
+        return;
+    }
 
     if (projects.length === 0) {
         ui.projectList.innerHTML = `
@@ -1892,34 +1911,77 @@ async function refreshProjectList(activeName = currentProjectName) {
         return;
     }
 
-    projects.forEach((project) => {
-        const item = document.createElement("button");
-        item.type = "button";
-        item.className = "project-item";
-        if (project.name === activeName) {
-            item.classList.add("active");
-        }
-
-        const status = getProjectScopeStatus(project);
-
-        item.innerHTML = `
-            <div class="project-item-top">
-                <i class="icon-folder"></i>
-                <span class="project-name-row">
-                    <span class="project-name">${project.name}</span>
-                    ${renderScopeStatusBadgeHtml(status)}
-                </span>
-            </div>
-            <span class="project-meta">
-                ${project.nodeCount} steps · ${project.edgeCount} dependencies
-            </span>`;
-        item.onclick = () => {
-            runWithUnsavedGuard(async () => {
-                await openProject(project.name);
-            });
-        };
-        ui.projectList.appendChild(item);
+    scopeLayout = renderScopeListTree({
+        container: ui.projectList,
+        projects,
+        layout: scopeLayout,
+        activeName,
+        renderScopeStatusBadgeHtml,
+        getProjectScopeStatus,
     });
+
+    bindScopeListInteractions({
+        container: ui.projectList,
+        layout: scopeLayout,
+        onOpenScope: openProject,
+        onLayoutChange: async (nextLayout) => {
+            await persistScopeLayout(nextLayout);
+            renderScopeListUi(projects, activeName);
+        },
+        onRenameFolder: async (folderId, currentLabel) => {
+            const nextLabel = await showPromptDialog({
+                title: "Rename folder",
+                label: "Folder name",
+                defaultValue: currentLabel,
+                confirmLabel: "Save",
+            });
+            if (!nextLabel?.trim()) {
+                return;
+            }
+            await persistScopeLayout(renameFolderInLayout(scopeLayout, folderId, nextLabel));
+            renderScopeListUi(projects, activeName);
+        },
+        onDeleteFolder: async (folderId) => {
+            const confirmed = await showConfirmDialog({
+                title: "Delete folder",
+                message: "Delete this folder? Scopes inside will move to the root list.",
+                confirmLabel: "Delete folder",
+                cancelLabel: "Cancel",
+                danger: true,
+                icon: "icon-trash-2",
+            });
+            if (!confirmed) {
+                return;
+            }
+            await persistScopeLayout(deleteFolderFromLayout(scopeLayout, folderId));
+            renderScopeListUi(projects, activeName);
+        },
+        runWithUnsavedGuard,
+    });
+}
+
+async function createScopeFolder() {
+    const label = await showPromptDialog({
+        title: "New folder",
+        label: "Folder name",
+        defaultValue: "New folder",
+        confirmLabel: "Create",
+    });
+    if (!label?.trim()) {
+        return;
+    }
+    const projects = await fetchProjects();
+    await persistScopeLayout(createFolderInLayout(scopeLayout, label), projects.map((project) => project.name));
+    renderScopeListUi(projects, currentProjectName);
+}
+
+async function refreshProjectList(activeName = currentProjectName) {
+    const [projects, layout] = await Promise.all([
+        fetchProjects(),
+        fetchScopeLayout().catch(() => createEmptyLayout()),
+    ]);
+    scopeLayout = normalizeScopeLayout(layout, projects.map((project) => project.name));
+    renderScopeListUi(projects, activeName);
 }
 
 async function openProject(name, { force = false, description = "", revive = false } = {}) {
@@ -2040,6 +2102,8 @@ async function createProjectFromModal(event) {
     try {
         const payload = buildScopeFromTemplate(templateKey, name, description);
         await saveProject(name, payload, { revive: true });
+        scopeLayout = addScopeToLayout(scopeLayout, name);
+        await persistScopeLayout(scopeLayout);
         currentProjectDescription = description;
         await openProject(name, { force: true, description, revive: true });
         const templateLabel = templateKey === "empty"
@@ -2541,6 +2605,8 @@ async function deleteCurrentProject() {
 
     try {
         await deleteProject(nameToDelete, { editVerified });
+        scopeLayout = removeScopeFromLayout(scopeLayout, nameToDelete);
+        await persistScopeLayout(scopeLayout);
         store.view = "overview";
         sessionStorage.removeItem("qa-active-project");
         sessionStorage.removeItem(`qa-view-${nameToDelete}`);
@@ -2746,6 +2812,9 @@ function handleGraphDeleteKey(event) {
 
 function bindEvents() {
     document.getElementById("btn-new-project").onclick = openModal;
+    document.getElementById("btn-new-scope-folder")?.addEventListener("click", () => {
+        createScopeFolder().catch((error) => toast(error.message, "error"));
+    });
     document.getElementById("btn-export").onclick = openExportDialog;
     document.getElementById("btn-duplicate-scope").onclick = duplicateCurrentScope;
     document.getElementById("btn-add-table-field")?.addEventListener("click", () => {
@@ -3120,7 +3189,10 @@ async function bootstrap() {
     } catch (error) {
         toast(error.message, "error");
         setStatus(error.message);
+    } finally {
+        hideAppLoadingSplash();
     }
 }
 
+scheduleAppLoadingSplash();
 bootstrap();

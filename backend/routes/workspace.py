@@ -16,6 +16,7 @@ from backend.profile_context import (
 from backend.runtime import clear_profile_cache, get_active_profile_name, get_profile_paths
 from backend.services.bundle_service import BundleImportService
 from backend.services.project_service import ProjectService
+from backend.services.scope_layout_service import ScopeLayoutService
 
 logger = logging.getLogger("data_game")
 workspace_bp = Blueprint("workspace", __name__, url_prefix="/api/workspace")
@@ -154,6 +155,45 @@ def preview_workspace_merge():
         logger.exception(
             "[workspace=%s] Workspace merge preview failed: %s",
             get_active_profile_name(),
+            exc,
+        )
+        return jsonify({"status": "error", "message": str(exc)}), 500
+
+
+@workspace_bp.route("/scope-layout", methods=["GET"])
+def get_scope_layout():
+    paths = get_profile_paths()
+    service = ProjectService(database=Database(paths), paths=paths)
+    layout_service = ScopeLayoutService(paths)
+    scope_names = [project["name"] for project in service.list_projects()]
+    layout = layout_service.load_layout(scope_names)
+    return jsonify({"status": "success", "layout": layout})
+
+
+@workspace_bp.route("/scope-layout", methods=["PUT"])
+def save_scope_layout():
+    body = request.get_json(force=True) or {}
+    layout = body.get("layout")
+    if not isinstance(layout, dict):
+        return jsonify({"status": "error", "message": "layout object is required."}), 400
+
+    paths = get_profile_paths()
+    service = ProjectService(database=Database(paths), paths=paths)
+    layout_service = ScopeLayoutService(paths)
+    scope_names = [project["name"] for project in service.list_projects()]
+    try:
+        saved = layout_service.save_layout(layout, scope_names)
+        log_action(
+            logger,
+            "Save scope layout",
+            workspace=paths.profile,
+            folder_count=sum(1 for node in saved["tree"] if node.get("type") == "folder"),
+        )
+        return jsonify({"status": "success", "layout": saved})
+    except OSError as exc:
+        logger.exception(
+            "[workspace=%s] Save scope layout failed: %s",
+            paths.profile,
             exc,
         )
         return jsonify({"status": "error", "message": str(exc)}), 500

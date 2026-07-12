@@ -894,6 +894,197 @@ body.sidebar-collapsed .sidebar-toggle-btn i {
     gap: 6px;
 }
 
+.scope-list-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.scope-list-toolbar-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.scope-folder-add-btn {
+    padding: 4px 8px;
+    font-size: 0.72rem;
+}
+
+.scope-list-root-item {
+    display: flex;
+    flex-direction: column;
+}
+
+.scope-folder {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--surface-muted) 70%, var(--surface));
+    overflow: hidden;
+}
+
+.scope-folder-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    background: var(--surface);
+    border-bottom: 1px solid transparent;
+}
+
+.scope-folder.is-collapsed .scope-folder-header {
+    border-bottom-color: transparent;
+}
+
+.scope-folder:not(.is-collapsed) .scope-folder-header {
+    border-bottom-color: var(--border);
+}
+
+.scope-folder-header.drag-over,
+.scope-folder-body.drag-over {
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.scope-folder-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.scope-folder-toggle:hover {
+    background: var(--surface-muted);
+}
+
+.scope-folder.is-collapsed .scope-folder-toggle i {
+    transform: rotate(-90deg);
+}
+
+.scope-folder-icon {
+    color: var(--accent-text);
+    font-size: 0.9rem;
+    flex-shrink: 0;
+}
+
+.scope-folder-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.scope-folder-count {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 1px 6px;
+}
+
+.scope-folder-rename,
+.scope-folder-delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.scope-folder-header:hover .scope-folder-rename,
+.scope-folder-header:hover .scope-folder-delete {
+    opacity: 1;
+}
+
+.scope-folder-rename:hover {
+    color: var(--accent-text);
+    background: var(--accent-soft);
+}
+
+.scope-folder-delete:hover {
+    color: var(--danger);
+    background: var(--danger-soft);
+}
+
+.scope-folder-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+}
+
+.scope-folder.is-collapsed .scope-folder-body {
+    display: none;
+}
+
+.scope-folder-empty {
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-style: italic;
+    text-align: center;
+}
+
+.project-item-drag-handle,
+.scope-folder-drag-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 24px;
+    color: var(--text-muted);
+    cursor: grab;
+    flex-shrink: 0;
+    opacity: 0.45;
+    transition: opacity 0.12s ease, color 0.12s ease;
+}
+
+.project-item:hover .project-item-drag-handle,
+.scope-folder-header:hover .scope-folder-drag-handle,
+.project-item-drag-handle:hover,
+.scope-folder-drag-handle:hover {
+    opacity: 1;
+    color: var(--text-secondary);
+}
+
+.project-item.is-dragging,
+.scope-folder.is-dragging {
+    opacity: 0.55;
+}
+
+.scope-drop-marker {
+    height: 2px;
+    margin: 2px 0;
+    border-radius: 999px;
+    background: var(--accent);
+}
+
 .scope-meta-panel {
     flex: 1;
     min-height: 0;
@@ -1004,6 +1195,111 @@ body.sidebar-collapsed .sidebar-toggle-btn i {
 .scope-verified-btn[data-verified="0"].active {
     color: var(--danger);
     border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+}
+
+.scope-status-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05em;
+    line-height: 1;
+    vertical-align: -0.12em;
+}
+
+.scope-status-icon--progress {
+    animation: scope-status-spin 2.4s linear infinite;
+}
+
+.project-status-badge .scope-status-icon {
+    font-size: 0.95rem;
+}
+
+@keyframes scope-status-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.app-loading-splash {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+
+.app-loading-splash.is-visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.app-loading-splash.is-hiding {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.app-loading-splash.is-hidden {
+    display: none;
+}
+
+.app-loading-splash-backdrop {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+.app-loading-splash-content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 22px;
+}
+
+.app-loading-splash-logo {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 28px color-mix(in srgb, var(--accent) 28%, transparent));
+    animation: app-loading-logo-pulse 2.2s ease-in-out infinite;
+}
+
+.app-loading-splash-spinner {
+    width: 34px;
+    height: 34px;
+    border: 3px solid color-mix(in srgb, var(--accent) 22%, transparent);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: app-loading-spin 0.75s linear infinite;
+}
+
+@keyframes app-loading-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes app-loading-logo-pulse {
+    0%,
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+
+    50% {
+        transform: scale(1.04);
+        opacity: 0.9;
+    }
 }
 
 .changelog-block {
@@ -1152,14 +1448,27 @@ body.sidebar-collapsed .sidebar-toggle-btn i {
 }
 
 .project-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    width: 100%;
     text-align: left;
     background: var(--surface);
     border: 1px solid var(--border);
     color: inherit;
-    padding: 10px 12px;
+    padding: 8px 10px 8px 4px;
     border-radius: 10px;
     cursor: pointer;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.project-item--nested {
+    margin-left: 0;
+}
+
+.project-item-body {
+    flex: 1;
+    min-width: 0;
 }
 
 .project-item:hover {
@@ -1177,6 +1486,7 @@ body.sidebar-collapsed .sidebar-toggle-btn i {
     gap: 8px;
 }
 
+.project-item-top i.icon-file-chart-column,
 .project-item-top i.icon-folder {
     color: var(--text-secondary);
     font-size: 0.85rem;
@@ -1194,7 +1504,7 @@ body.sidebar-collapsed .sidebar-toggle-btn i {
 .project-meta {
     display: block;
     margin-top: 4px;
-    margin-left: 28px;
+    margin-left: 0;
     font-size: 0.72rem;
     color: var(--text-muted);
 }

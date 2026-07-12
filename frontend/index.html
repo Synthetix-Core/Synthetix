@@ -64,6 +64,12 @@
                 <i class="icon-database"></i>
                 <span id="workspace-profile-label">Default</span>
             </div>
+            <div class="scope-list-toolbar">
+                <span class="scope-list-toolbar-label">Test scopes</span>
+                <button type="button" id="btn-new-scope-folder" class="btn btn-ghost btn-sm scope-folder-add-btn" title="New folder">
+                    <i class="icon-folder-plus"></i> Folder
+                </button>
+            </div>
             <div id="project-list" class="project-list"></div>
         </div>
 
@@ -252,13 +258,13 @@
                     <span class="scope-status-label">Scope status</span>
                     <div class="scope-status-actions">
                         <button type="button" id="scope-status-complete" class="btn btn-ghost btn-sm scope-status-btn" data-scope-status="complete">
-                            <i class="icon-check-circle"></i> Complete
+                            <i class="icon-circle-check scope-status-icon"></i> Complete
                         </button>
                         <button type="button" id="scope-status-in-progress" class="btn btn-ghost btn-sm scope-status-btn" data-scope-status="in_progress">
-                            <i class="icon-loader"></i> In progress
+                            <i class="icon-circle-dashed scope-status-icon scope-status-icon--progress"></i> In progress
                         </button>
                         <button type="button" id="scope-status-not-complete" class="btn btn-ghost btn-sm scope-status-btn" data-scope-status="not_complete">
-                            <i class="icon-x-circle"></i> Not complete
+                            <i class="icon-circle-x scope-status-icon"></i> Not complete
                         </button>
                     </div>
                 </div>
@@ -707,6 +713,14 @@
     </div>
 
     <div id="toast-container"></div>
+
+    <div id="app-loading-splash" class="app-loading-splash" aria-hidden="true" aria-live="polite">
+        <div class="app-loading-splash-backdrop"></div>
+        <div class="app-loading-splash-content">
+            <img src="assets/logo-icon.svg" alt="" class="app-loading-splash-logo" width="96" height="96">
+            <div class="app-loading-splash-spinner" aria-hidden="true"></div>
+        </div>
+    </div>
 
     <script type="module" src="js/app.js?v=1.0.1"></script>
 </body>

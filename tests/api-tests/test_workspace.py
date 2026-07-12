@@ -44,3 +44,34 @@ def test_workspace_merge_preview_requires_different_source(client):
         assert "different" in response.get_json()["message"].lower()
     finally:
         client.delete("/api/workspace/profiles/merge_source")
+
+
+def test_scope_layout_get_and_save(client, sample_regression_scope):
+    client.post("/api/projects/verify_regression?revive=1", json=sample_regression_scope)
+
+    empty = client.get("/api/workspace/scope-layout")
+    assert empty.status_code == 200
+    layout = empty.get_json()["layout"]
+    assert any(node.get("name") == "verify_regression" for node in layout["tree"])
+
+    save = client.put(
+        "/api/workspace/scope-layout",
+        json={
+            "layout": {
+                "tree": [
+                    {
+                        "type": "folder",
+                        "id": "f_test",
+                        "label": "Regression",
+                        "scopes": ["verify_regression"],
+                    }
+                ],
+                "collapsedFolderIds": ["f_test"],
+            }
+        },
+    )
+    assert save.status_code == 200
+    saved = save.get_json()["layout"]
+    assert saved["tree"][0]["type"] == "folder"
+    assert saved["tree"][0]["scopes"] == ["verify_regression"]
+    assert saved["collapsedFolderIds"] == ["f_test"]
