@@ -1,3 +1,5 @@
+import { getActiveWorkspaceProfile, getWorkspaceProfileHeaders } from "./profile-store.js";
+
 export function resolveImageUrl(url) {
     const value = String(url || "").trim();
     if (!value) {
@@ -6,10 +8,26 @@ export function resolveImageUrl(url) {
     if (/^(https?:|data:|blob:)/i.test(value)) {
         return value;
     }
-    if (value.startsWith("/")) {
-        return `${window.location.origin}${value}`;
+
+    const path = value.startsWith("/") ? value : `/${value}`;
+    let resolved = `${window.location.origin}${path}`;
+
+    if (path.startsWith("/api/attachments/")) {
+        const profile = getActiveWorkspaceProfile();
+        if (profile && profile !== "default") {
+            resolved += `${resolved.includes("?") ? "&" : "?"}profile=${encodeURIComponent(profile)}`;
+        }
     }
-    return value;
+
+    return resolved;
+}
+
+export function isLikelyImageValue(value) {
+    const url = String(value || "").trim();
+    if (!url) {
+        return false;
+    }
+    return /^(https?:|data:image|blob:|\/api\/attachments\/|\/attachments\/)/i.test(url);
 }
 
 export async function fetchImageBlob(imageUrl) {
@@ -17,7 +35,10 @@ export async function fetchImageBlob(imageUrl) {
     if (!resolved) {
         throw new Error("Missing image URL");
     }
-    const response = await fetch(resolved, { credentials: "same-origin" });
+    const response = await fetch(resolved, {
+        credentials: "same-origin",
+        headers: getWorkspaceProfileHeaders(),
+    });
     if (!response.ok) {
         throw new Error(`Failed to fetch image (${response.status})`);
     }
@@ -68,4 +89,99 @@ export async function copyImageToClipboard(imageUrl, onCopied) {
         onCopied?.("Copy image failed", "error");
         return false;
     }
+}
+
+export function normalizeImageFile(file) {
+    if (!file || file.size <= 0) {
+        return null;
+    }
+    if (file.type?.startsWith("image/")) {
+        return file;
+    }
+    const name = file.name && /\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)
+        ? file.name
+        : "pasted-image.png";
+    return new File([file], name, { type: "image/png" });
+}
+
+export function extractImageFileFromClipboard(dataTransfer) {
+    if (!dataTransfer) {
+        return null;
+    }
+
+    const fileList = dataTransfer.files;
+    if (fileList?.length) {
+        for (const file of fileList) {
+            const normalized = normalizeImageFile(file);
+            if (normalized) {
+                return normalized;
+            }
+        }
+    }
+
+    const items = dataTransfer.items;
+    if (items) {
+        for (const item of items) {
+            if (!item.type?.startsWith("image/") && item.kind !== "file") {
+                continue;
+            }
+            const normalized = normalizeImageFile(item.getAsFile());
+            if (normalized) {
+                return normalized;
+            }
+        }
+    }
+
+    return null;
+}
+
+export function clipboardDataMayContainImage(dataTransfer) {
+    if (!dataTransfer) {
+        return false;
+    }
+    if (dataTransfer.files?.length) {
+        return [...dataTransfer.files].some((file) => isImageFile(file));
+    }
+    const items = dataTransfer.items;
+    if (!items) {
+        return false;
+    }
+    for (const item of items) {
+        if (item.type.startsWith("image/") || item.kind === "file") {
+            return true;
+        }
+    }
+    return false;
+}
+
+export async function readImageFileFromSystemClipboard() {
+    if (!navigator.clipboard?.read) {
+        return null;
+    }
+    try {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+            for (const type of item.types) {
+                if (!type.startsWith("image/")) {
+                    continue;
+                }
+                const blob = await item.getType(type);
+                const ext = type.includes("jpeg") ? ".jpg" : type.includes("webp") ? ".webp" : ".png";
+                return normalizeImageFile(new File([blob], `pasted-image${ext}`, { type }));
+            }
+        }
+    } catch {
+        return null;
+    }
+    return null;
+}
+
+function isImageFile(file) {
+    if (!file) {
+        return false;
+    }
+    if (file.type?.startsWith("image/")) {
+        return true;
+    }
+    return /\.(png|jpe?g|webp|gif|bmp)$/i.test(String(file.name || ""));
 }

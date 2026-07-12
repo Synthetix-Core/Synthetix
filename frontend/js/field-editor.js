@@ -1,5 +1,5 @@
 import { uploadAttachment } from "./api.js";
-import { copyImageToClipboard } from "./clipboard-image.js";
+import { extractImageFileFromClipboard, clipboardDataMayContainImage, isLikelyImageValue, normalizeImageFile, readImageFileFromSystemClipboard, resolveImageUrl } from "./clipboard-image.js";
 import { createTableFieldEditor, emptyTable, parseTableValue, serializeTableValue } from "./table-field.js";
 import { toast } from "./ui.js";
 
@@ -415,10 +415,11 @@ function inferType(value) {
 }
 
 export class FieldEditor {
-    constructor(rootId, presetsId, { onChange } = {}) {
+    constructor(rootId, presetsId, { onChange, onImageAttached } = {}) {
         this.root = document.getElementById(rootId);
         this.presetsRoot = document.getElementById(presetsId);
         this.onChange = onChange;
+        this.onImageAttached = onImageAttached;
         this.sections = [emptySection()];
         this.renderPresets();
     }
@@ -729,8 +730,24 @@ export class FieldEditor {
 
         row.querySelector(".field-label").addEventListener("input", (event) => {
             this.sections[sectionIndex].fields[fieldIndex].label = event.target.value;
+            const previewImg = row.querySelector(".field-image-thumb");
+            if (previewImg) {
+                previewImg.alt = event.target.value || "Screenshot";
+            }
             this.notifyChange();
         });
+
+        row.addEventListener("paste", (event) => {
+            const current = this.sections[sectionIndex].fields[fieldIndex];
+            if (current.type !== "image") {
+                return;
+            }
+            const imageWrap = row.querySelector(".field-image");
+            if (imageWrap?._pasteImageFromEvent?.(event)) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        }, true);
 
         typeSelect.addEventListener("change", (event) => {
             const newType = event.target.value;
@@ -1017,6 +1034,10 @@ export class FieldEditor {
     }
 
     createImageInput(field) {
+        if (field.value && !isLikelyImageValue(field.value)) {
+            field.value = "";
+        }
+
         const wrap = document.createElement("div");
         wrap.className = "field-image";
         wrap.tabIndex = 0;
@@ -1042,64 +1063,110 @@ export class FieldEditor {
         clearBtn.className = "btn btn-ghost btn-sm";
         clearBtn.innerHTML = '<i class="icon-trash-2"></i> Remove';
 
-        const copyBtn = document.createElement("button");
-        copyBtn.type = "button";
-        copyBtn.className = "btn btn-ghost btn-sm";
-        copyBtn.innerHTML = '<i class="icon-copy"></i> Copy image';
-
         const hint = document.createElement("p");
         hint.className = "field-image-hint";
         hint.textContent = "Drop an image, paste with Ctrl+V, or browse (PNG / JPG, max 5 MB)";
 
         const renderPreview = () => {
             const url = String(field.value || "").trim();
+            const hasImage = isLikelyImageValue(url);
             preview.innerHTML = "";
-            clearBtn.classList.toggle("hidden", !url);
-            copyBtn.classList.toggle("hidden", !url);
+            clearBtn.classList.toggle("hidden", !hasImage);
 
-            if (!url) {
+            if (!hasImage) {
                 preview.innerHTML = '<span class="field-image-empty"><i class="icon-image"></i> No image attached</span>';
                 return;
             }
 
             const img = document.createElement("img");
-            img.src = url;
+            img.src = resolveImageUrl(url);
             img.alt = field.label || "Screenshot";
             img.className = "field-image-thumb";
+            img.addEventListener("error", () => {
+                preview.innerHTML = '<span class="field-image-empty"><i class="icon-image"></i> Image unavailable</span>';
+                clearBtn.classList.add("hidden");
+            }, { once: true });
             preview.appendChild(img);
         };
 
-        const setValue = (url) => {
+        const setValue = (url, { store = false } = {}) => {
             field.value = url;
             renderPreview();
             this.notifyChange();
+            if (store) {
+                this.onImageAttached?.();
+            }
         };
 
         const uploadImageFile = async (file) => {
-            if (!file || !file.type.startsWith("image/")) {
+            const normalized = normalizeImageFile(file);
+            if (!normalized) {
                 toast("Only image files are allowed.", "warning");
                 return;
             }
 
+            let tempPreviewUrl = "";
+            try {
+                tempPreviewUrl = URL.createObjectURL(normalized);
+                preview.innerHTML = "";
+                const tempImg = document.createElement("img");
+                tempImg.src = tempPreviewUrl;
+                tempImg.alt = field.label || "Screenshot";
+                tempImg.className = "field-image-thumb";
+                preview.appendChild(tempImg);
+            } catch {
+                tempPreviewUrl = "";
+            }
+
             wrap.classList.add("is-uploading");
             try {
-                const result = await uploadAttachment(file);
-                setValue(result.url);
-                toast("Image attached", "success");
+                const result = await uploadAttachment(normalized);
+                setValue(result.url, { store: true });
             } catch (error) {
+                renderPreview();
                 toast(error.message || "Upload failed", "error");
             } finally {
+                if (tempPreviewUrl) {
+                    URL.revokeObjectURL(tempPreviewUrl);
+                }
                 wrap.classList.remove("is-uploading");
             }
         };
 
-        browseBtn.addEventListener("click", () => fileInput.click());
-        clearBtn.addEventListener("click", () => setValue(""));
-        copyBtn.addEventListener("click", () => {
-            if (field.value) {
-                copyImageToClipboard(field.value, toast);
+        const pasteImageFromEvent = (event) => {
+            const file = extractImageFileFromClipboard(event.clipboardData);
+            if (file) {
+                uploadImageFile(file);
+                return true;
             }
-        });
+            if (!clipboardDataMayContainImage(event.clipboardData)) {
+                return false;
+            }
+            readImageFileFromSystemClipboard().then((asyncFile) => {
+                if (asyncFile) {
+                    uploadImageFile(asyncFile);
+                }
+            });
+            return true;
+        };
+
+        const pasteImageFromClipboard = async () => {
+            if (wrap.classList.contains("is-uploading")) {
+                return false;
+            }
+            const file = await readImageFileFromSystemClipboard();
+            if (!file) {
+                return false;
+            }
+            uploadImageFile(file);
+            return true;
+        };
+
+        wrap._pasteImageFromEvent = pasteImageFromEvent;
+        wrap._pasteImageFromClipboard = pasteImageFromClipboard;
+
+        browseBtn.addEventListener("click", () => fileInput.click());
+        clearBtn.addEventListener("click", () => setValue("", { store: true }));
         fileInput.addEventListener("change", () => {
             const file = fileInput.files?.[0];
             fileInput.value = "";
@@ -1109,23 +1176,29 @@ export class FieldEditor {
         });
 
         wrap.addEventListener("paste", (event) => {
-            const items = event.clipboardData?.items;
-            if (!items) {
-                return;
-            }
-
-            for (const item of items) {
-                if (item.type.startsWith("image/")) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    const file = item.getAsFile();
-                    if (file) {
-                        uploadImageFile(file);
-                    }
-                    return;
-                }
+            if (pasteImageFromEvent(event)) {
+                event.preventDefault();
+                event.stopPropagation();
             }
         }, true);
+
+        wrap.addEventListener("keydown", (event) => {
+            if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "v") {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            pasteImageFromClipboard();
+        });
+
+        wrap.addEventListener("click", () => {
+            wrap.focus();
+        });
+
+        preview.addEventListener("mousedown", (event) => {
+            event.preventDefault();
+            wrap.focus();
+        });
 
         wrap.addEventListener("dragover", (event) => {
             event.preventDefault();
@@ -1145,7 +1218,7 @@ export class FieldEditor {
             }
         });
 
-        actions.append(browseBtn, copyBtn, clearBtn);
+        actions.append(browseBtn, clearBtn);
         wrap.append(preview, actions, fileInput, hint);
         renderPreview();
         return wrap;
@@ -1186,6 +1259,9 @@ function defaultValueForType(type, current = "") {
     }
     if (type === "table") {
         return serializeTableValue(parseTableValue(current));
+    }
+    if (type === "image") {
+        return isLikelyImageValue(current) ? String(current).trim() : "";
     }
     return current ?? "";
 }

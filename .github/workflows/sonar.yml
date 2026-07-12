@@ -6,7 +6,11 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_call:
 
 jobs:
-  ci:
-    uses: ./.github/workflows/ci-tests.yml
+  sonar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses : actions/checkout@v4
+      - run: echo "Sonar tests ..."

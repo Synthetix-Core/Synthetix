@@ -4,7 +4,7 @@ import { parseTableValue, tableToTsv } from "./table-field.js";
 import { bindReaderImageLightbox } from "./image-lightbox.js";
 import { isViewerFieldVisible } from "./viewer-visibility.js";
 import { orderModuleSteps } from "./step-order.js";
-import { blobToDataUrl, blobToPngBlob, copyImageToClipboard, fetchImageBlob } from "./clipboard-image.js";
+import { blobToDataUrl, blobToPngBlob, copyImageToClipboard, fetchImageBlob, isLikelyImageValue, resolveImageUrl } from "./clipboard-image.js";
 
 function formatFieldValue(field) {
     const value = field.value ?? "";
@@ -31,8 +31,8 @@ function formatFieldValue(field) {
         return { text: `${value} ms`, variant: "duration" };
     }
 
-    if (field.type === "image" && value) {
-        return { text: value, variant: "image", imageUrl: value };
+    if (field.type === "image" && value && isLikelyImageValue(value)) {
+        return { text: value, variant: "image", imageUrl: resolveImageUrl(value) };
     }
 
     if (field.type === "json" && value) {
