@@ -9,4 +9,5 @@ jobs:
         uses: "./.github/workflows/tests.yml"
 
     sonar:
+        needs: tests
         uses: "./.github/workflows/sonar.yml"

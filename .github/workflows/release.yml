@@ -21,7 +21,7 @@ on:
 
 jobs:
   test:
-    uses: ./.github/workflows/ci-tests.yml
+    uses: ./.github/workflows/tests.yml
 
   quality-gate:
     runs-on: ubuntu-22.04
