@@ -4,7 +4,9 @@ import mimetypes
 from flask import Blueprint, jsonify, request, send_file
 
 from backend.logging_config import log_action
+from backend.profile_context import build_profile_paths, normalize_profile_name
 from backend.runtime import get_attachment_service
+from backend.services.attachment_service import AttachmentService
 
 logger = logging.getLogger("data_game")
 attachments_bp = Blueprint("attachments", __name__, url_prefix="/api/attachments")
@@ -25,7 +27,13 @@ def upload_attachment():
 
 @attachments_bp.route("/<filename>", methods=["GET"])
 def get_attachment(filename):
-    path = get_attachment_service().resolve_path(filename)
+    profile_query = request.args.get("profile")
+    if profile_query:
+        paths = build_profile_paths(normalize_profile_name(profile_query))
+        path = AttachmentService(paths.attachments_dir).resolve_path(filename)
+    else:
+        path = get_attachment_service().resolve_path(filename)
+
     if not path:
         return jsonify({"status": "error", "message": "Attachment not found."}), 404
 

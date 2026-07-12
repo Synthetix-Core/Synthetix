@@ -203,6 +203,22 @@ const ui = {
 
 const fieldEditor = new FieldEditor("sections-root", "section-presets", {
     onChange: () => scheduleApply(),
+    onImageAttached: () => {
+        clearTimeout(applyTimer);
+        const nodeId = formNodeId || graph.selectedNodeId;
+        if (nodeId) {
+            if (!historyCapturedForEdit) {
+                pushHistoryBeforeChange();
+                historyCapturedForEdit = true;
+            }
+            applyNodeChanges(nodeId);
+            persistCurrentGraph();
+        }
+        markDirty();
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        flushSave({ silent: true, refreshList: false });
+    },
 });
 
 const tagInput = new TagInput("tags-input", {
@@ -3031,9 +3047,19 @@ function bindEvents() {
 
         const modKey = event.ctrlKey || event.metaKey;
         const active = document.activeElement;
-        const inEditorField = active
-            && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable)
-            && active.closest("#node-editor-shell, #search-overlay, .modal");
+        const inEditorShell = active?.closest("#node-editor-shell, #search-overlay, .modal");
+        const inImageField = active?.classList?.contains("field-image") || active?.closest?.(".field-image");
+        const inImageFieldRow = inImageField || (
+            active?.closest?.(".field-row")?.querySelector(".field-image")
+            && (active.classList?.contains("field-label") || active.classList?.contains("field-type"))
+        );
+        const inEditorField = active && inEditorShell && (
+            active.tagName === "INPUT"
+            || active.tagName === "TEXTAREA"
+            || active.isContentEditable
+            || inImageField
+            || inImageFieldRow
+        );
 
         const readTabActive = document.querySelector('.editor-tab[data-tab="read"].active');
         const nativeTextSelection = window.getSelection?.()?.toString?.()?.trim();
