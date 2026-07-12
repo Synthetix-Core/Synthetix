@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="frontend/assets/logo-icon.svg" alt="DATA GAME" width="400">
+  <img src="frontend/assets/logo-icon.svg" alt="SYNTHETIX" width="400">
 </p>
 
 <p align="center">
@@ -17,9 +17,9 @@
 
 ---
 
-## What is DATA GAME?
+## What is SYNTHETIX?
 
-**DATA GAME** is a local web application for QA teams who need more than a spreadsheet and more clarity than a flat test case list.
+**SYNTHETIX** is a local web application for QA teams who need more than a spreadsheet and more clarity than a flat test case list.
 
 Instead of writing scenarios as isolated rows, you model them as a **graph**:
 
@@ -27,17 +27,17 @@ Instead of writing scenarios as isolated rows, you model them as a **graph**:
 - each **dependency** is a link between steps (blocking, parallel, conditional…)
 - each step carries a structured **test data sheet** (inputs, UI targets, actions, assertions)
 
-Think of it as a **data game**: you build the map of how test data and actions flow through your product.
+Think of it as a **SYNTHETIX**: you build the map of how test data and actions flow through your product.
 
 <p align="center">
-  <img src="frontend/assets/logo-icon.svg" alt="DATA GAME icon" width="200">
+  <img src="frontend/assets/logo-icon.svg" alt="SYNTHETIX icon" width="200">
 </p>
 
 ---
 
 ## Why SQLite?
 
-DATA GAME stores all test scopes in a **SQLite** database (`data/data_game.db`).
+SYNTHETIX stores all test scopes in a **SQLite** database (`data/data_game.db`).
 
 | | JSON files (before) | SQLite (now) |
 |---|---------------------|--------------|
@@ -57,7 +57,7 @@ SQLite is built into Python — **no extra dependency**. For a local QA tool, it
 
 **Situation:** You are testing a product release with several functional areas grouped as test modules.
 
-**How DATA GAME helps:**
+**How SYNTHETIX helps:**
 
 1. Create a test scope for your release
 2. On the **overview**, add modules for each functional area
@@ -74,7 +74,7 @@ SQLite is built into Python — **no extra dependency**. For a local QA tool, it
 
 **Situation:** Manual QA defines flows; automation engineers need coordinates, actions, and expected values.
 
-**How DATA GAME helps:**
+**How SYNTHETIX helps:**
 
 1. Create steps typed as **UI target** (x/y coordinates) and **UI action** (click, navigate)
 2. Add **Assertion** steps with expected results
@@ -89,7 +89,7 @@ SQLite is built into Python — **no extra dependency**. For a local QA tool, it
 
 **Situation:** A scenario has parallel paths, optional steps, or fallback behaviour.
 
-**How DATA GAME helps:**
+**How SYNTHETIX helps:**
 
 - **Parallel** — two steps can run independently
 - **Conditional** — step B runs only if step A passes
@@ -105,7 +105,7 @@ SQLite is built into Python — **no extra dependency**. For a local QA tool, it
 
 **Situation:** A large product has separate test flows per area, but areas depend on each other.
 
-**How DATA GAME helps:**
+**How SYNTHETIX helps:**
 
 1. **Overview graph** = modules as nodes
 2. Each module opens its own **step graph**
@@ -119,7 +119,7 @@ SQLite is built into Python — **no extra dependency**. For a local QA tool, it
 
 **Situation:** One tester tracks personal exploratory flows and reusable data sets.
 
-**How DATA GAME helps:**
+**How SYNTHETIX helps:**
 
 - Fast step creation (toolbar **Step**, double-click canvas)
 - Tags and notes per step
@@ -315,7 +315,7 @@ Verified by `scripts/verify_excel_roundtrip.py` (labels, tags, notes, typed fiel
 
 ### Team bundle (share scopes between users)
 
-**Export / Import → Team bundle** exports a portable **ZIP folder** for sharing complete test scopes with another DATA GAME user — including screenshots attached to test data fields.
+**Export / Import → Team bundle** exports a portable **ZIP folder** for sharing complete test scopes with another SYNTHETIX user — including screenshots attached to test data fields.
 
 #### Export
 
@@ -367,7 +367,7 @@ Unlike copying `data_game.db` (all-or-nothing), the team bundle lets each person
 
 ## Enterprise architecture (no SSO)
 
-DATA GAME is **local-first**: there is no shared login or central server database. For teams, separation and sync are handled by **workspace profiles**, **verified scope locks**, and **team bundles**.
+SYNTHETIX is **local-first**: there is no shared login or central server database. For teams, separation and sync are handled by **workspace profiles**, **verified scope locks**, and **team bundles**.
 
 ### Logical architecture
 
@@ -386,13 +386,13 @@ flowchart TB
     end
 
     subgraph storage [Per-workspace storage]
-        D1[(data/data_game.db)]
+        D1[(data/SYNTHETIX.db)]
         A1[attachments/]
-        D2[(data/profiles/qa_alice/data_game.db)]
+        D2[(data/profiles/qa_alice/SYNTHETIX.db)]
         A2[profiles/qa_alice/attachments/]
     end
 
-    UI -->|X-Data-Game-Profile header| RT
+    UI -->|X-SYNTHETIX-Profile header| RT
     LS --> UI
     SS --> UI
     RT --> PS
@@ -405,7 +405,7 @@ flowchart TB
 
 | Layer | Responsibility |
 |-------|----------------|
-| **Frontend** | Sends `X-Data-Game-Profile` on every API call; stores active profile in `localStorage`; optional verified-unlock flag per scope in `sessionStorage` |
+| **Frontend** | Sends `X-SYNTHETIX-Profile` on every API call; stores active profile in `localStorage`; optional verified-unlock flag per scope in `sessionStorage` |
 | **runtime.py** | Resolves profile from header or env; caches `Database` / `AttachmentService` per profile per process |
 | **profile_context.py** | Maps profile name → isolated `data_dir` (DB, attachments, bundle staging) |
 | **project_service.py** | Business rules: verified scope graph lock unless `?editVerified=1` |
@@ -686,5 +686,5 @@ You are free to use, modify, and distribute it, provided the license notice is i
 ---
 
 <p align="center">
-  <sub>DATA GAME v1.0.0 — QA test data & flow maps</sub>
+  <sub>SYNTHETIX v1.0.5 — QA test data & flow maps</sub>
 </p>
