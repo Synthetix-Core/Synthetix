@@ -20,10 +20,10 @@ jobs:
             echo "SONAR_TOKEN exists"
           fi
       
-      - name: SonarQube Scan and Quality Gate
-        uses: SonarSource/sonarqube-scan-action@v5
-        with:
+      - name: SonarCloud Scan et Quality Gate
+        uses: SonarSource/sonarcloud-github-action@v3
+        with:    
           args: -Dsonar.qualitygate.wait=true
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: "https://sonarcloud.io"
