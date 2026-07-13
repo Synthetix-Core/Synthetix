@@ -25,6 +25,11 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: "https://sonarcloud.io"
+      
+      - name: Debug API SonarCloud
+        run: |
+          echo "Test SonarCloud..."
+          curl -s -u "${{ secrets.SONAR_TOKEN }}:" "https://sonarcloud.io/api/qualitygates/project_status?projectKey=Ashraf-Khabar_Synthetix"
 
       - name: Quality Gate check
         uses: SonarSource/sonarqube-quality-gate-action@v1
