@@ -20,7 +20,7 @@ jobs:
             echo "SONAR_TOKEN exists"
           fi
       
-      - name: SonarCloud Scan et Quality Gate
+      - name: SonarCloud Scan
         uses: SonarSource/sonarcloud-github-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
