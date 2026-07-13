@@ -20,20 +20,10 @@ jobs:
             echo "SONAR_TOKEN exists"
           fi
       
-      - name: SonarQube Scan
+      - name: SonarQube Scan and Quality Gate
         uses: SonarSource/sonarqube-scan-action@v5
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: "https://sonarcloud.io"
-      
-      - name: Debug API SonarCloud
-        run: |
-          echo "Test SonarCloud..."
-          curl -s -u "${{ secrets.SONAR_TOKEN }}:" "https://sonarcloud.io/api/qualitygates/project_status?projectKey=Ashraf-Khabar_Synthetix"
-
-      - name: Quality Gate check
-        uses: SonarSource/sonarqube-quality-gate-action@v1
-        timeout-minutes: 5
+        with:
+          args: -Dsonar.qualitygate.wait=true
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: "https://sonarcloud.io"
