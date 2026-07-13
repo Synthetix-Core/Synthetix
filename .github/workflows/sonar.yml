@@ -10,9 +10,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 
+        
+      - name: Vérifier la présence du secret
+        run: |
+          if [ -z "${{ secrets.SONAR_TOKEN }}" ]; then
+            echo "::error::🚨 Le secret SONAR_TOKEN est VIDE ou introuvable par GitHub"
+            exit 1
+          else
+            echo "✅ GitHub a bien trouvé le secret SONAR_TOKEN !"
+          fi
       
       - name: SonarQube Scan
-        uses: SonarSource/sonarqube-scan-action@v4
+        uses: SonarSource/sonarqube-scan-action@v5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: "https://sonarcloud.io"
