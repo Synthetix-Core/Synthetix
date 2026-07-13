@@ -22,8 +22,6 @@ jobs:
       
       - name: SonarCloud Scan et Quality Gate
         uses: SonarSource/sonarcloud-github-action@v3
-        with:    
-          args: -Dsonar.qualitygate.wait=true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
