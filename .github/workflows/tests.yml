@@ -1,15 +1,6 @@
 name: CI Tests
 
 on:
-  pull_request:
-    branches: 
-      - main
-      - "release/**"
-  push:
-    branches : 
-      - main
-      - "release/**"
-    tags: ["v*"]
   workflow_call:
 
 jobs:

@@ -1,13 +1,22 @@
 name: CI-CD pipeline
 
 on:
-    pull_request:
-        branches: [main]
+  pull_request:
+    branches: 
+      - main
+      - "release/**"
+  push:
+    branches : 
+      - main
+      - develop
+    tags: ["v*"]
+
 
 jobs:
     tests:
         uses: "./.github/workflows/tests.yml"
-
+        secrets: inherit
     sonar:
         needs: tests
         uses: "./.github/workflows/sonar.yml"
+        secrets: inherit

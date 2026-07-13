@@ -1,11 +1,6 @@
 name: Code Quality & Integration Checks
 
-# Legacy workflow name — delegates to ci-tests.yml
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
   workflow_call:
 
 jobs:
@@ -15,15 +10,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 
+        
+      - name: check the secrets
+        run: |
+          if [ -z "${{ secrets.SONAR_TOKEN }}" ]; then
+            echo "::error:: secret SONAR_TOKEN is empty or not reachable"
+            exit 1
+          else
+            echo "SONAR_TOKEN exists"
+          fi
       
       - name: SonarQube Scan
-        uses: SonarSource/sonarqube-scan-action@v4
+        uses: SonarSource/sonarqube-scan-action@v5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_HOST_URL: "https://sonarcloud.io"
 
       - name: Quality Gate check
         uses: SonarSource/sonarqube-quality-gate-action@v1
         timeout-minutes: 5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: "https://sonarcloud.io"
