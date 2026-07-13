@@ -11,13 +11,13 @@ jobs:
         with:
           fetch-depth: 0 
         
-      - name: Vérifier la présence du secret
+      - name: check the secrets
         run: |
           if [ -z "${{ secrets.SONAR_TOKEN }}" ]; then
-            echo "::error::🚨 Le secret SONAR_TOKEN est VIDE ou introuvable par GitHub"
+            echo "::error:: secret SONAR_TOKEN is empty or not reachable"
             exit 1
           else
-            echo "✅ GitHub a bien trouvé le secret SONAR_TOKEN !"
+            echo "SONAR_TOKEN exists"
           fi
       
       - name: SonarQube Scan
