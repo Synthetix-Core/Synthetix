@@ -1,11 +1,6 @@
 name: Code Quality & Integration Checks
 
-# Legacy workflow name — delegates to ci-tests.yml
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
   workflow_call:
 
 jobs:
