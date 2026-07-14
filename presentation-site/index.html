@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SYNTHETIX — QA test data & flow maps</title>
+    <meta name="description" content="SYNTHETIX is a local-first web application for QA teams to model test scenarios as interactive graphs with structured test data sheets.">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" href="assets/logo-icon.png" type="image/png">
+    <script>
+        (function () {
+            var t = localStorage.getItem("synthetix-theme");
+            if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+    <header class="header" id="header">
+        <div class="wrap header__inner">
+            <a class="logo" href="#top">
+                <img src="assets/logo-icon.png" width="32" height="32" alt="">
+                <span>SYNTHETIX</span>
+            </a>
+            <nav class="nav" aria-label="Main">
+                <a href="#product">Product</a>
+                <a href="#features">Features</a>
+                <a href="#screenshots">Screenshots</a>
+                <a href="#install">Install</a>
+            </nav>
+            <div class="header__actions">
+                <button type="button" class="theme-btn" id="theme-toggle" aria-label="Toggle theme">
+                    <svg class="icon-light" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+                    <svg class="icon-dark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+                </button>
+                <a class="btn btn--outline" href="https://hub.docker.com/r/akaax/synthetix" target="_blank" rel="noopener">
+                    <img class="brand-ico" src="assets/brands/docker.png" width="16" height="16" alt="" aria-hidden="true">
+                    Docker Hub
+                </a>
+                <a class="btn btn--primary" href="https://github.com/Ashraf-Khabar/Synthetix" target="_blank" rel="noopener">
+                    <img class="brand-ico brand-ico--on-primary" src="assets/brands/github.png" width="16" height="16" alt="" aria-hidden="true">
+                    GitHub
+                </a>
+                <button type="button" class="menu-btn" id="menu-toggle" aria-label="Open menu" aria-expanded="false">
+                    <span></span><span></span>
+                </button>
+            </div>
+        </div>
+        <div class="mobile-menu" id="mobile-menu" hidden>
+            <a href="#product">Product</a>
+            <a href="#features">Features</a>
+            <a href="#screenshots">Screenshots</a>
+            <a href="#install">Install</a>
+            <a href="https://github.com/Ashraf-Khabar/Synthetix" target="_blank" rel="noopener">
+                <img class="brand-ico" src="assets/brands/github.png" width="16" height="16" alt="" aria-hidden="true">
+                GitHub
+            </a>
+        </div>
+    </header>
+
+    <main id="top">
+        <section class="hero" id="product">
+            <div class="wrap hero__grid">
+                <div class="hero__content">
+                    <p class="label">Local-first QA platform</p>
+                    <h1>Map test data and flows as an interactive graph</h1>
+                    <p class="lead">
+                        SYNTHETIX helps QA teams replace flat spreadsheets with a clear visual model:
+                        modules, steps, dependencies, structured test sheets, Excel export, and team bundles — stored locally in SQLite.
+                    </p>
+                    <div class="hero__actions">
+                        <a class="btn btn--primary btn--lg" href="#install">Get started</a>
+                        <a class="btn btn--outline btn--lg" href="https://github.com/Ashraf-Khabar/Synthetix" target="_blank" rel="noopener">
+                            <img class="brand-ico" src="assets/brands/github.png" width="18" height="18" alt="" aria-hidden="true">
+                            View source
+                        </a>
+                    </div>
+                    <ul class="hero__stack">
+                        <li>
+                            <span class="hero__stack-icons" aria-hidden="true">
+                                <img class="brand-ico" src="assets/brands/python.png" width="16" height="16" alt="">
+                                <img class="brand-ico" src="assets/brands/flask.png" width="16" height="16" alt="">
+                            </span>
+                            Python & Flask
+                        </li>
+                        <li>
+                            <img class="brand-ico" src="assets/brands/sqlite.png" width="16" height="16" alt="" aria-hidden="true">
+                            SQLite
+                        </li>
+                        <li>
+                            <img class="brand-ico" src="assets/brands/docker.png" width="16" height="16" alt="" aria-hidden="true">
+                            Docker
+                        </li>
+                        <li>
+                            <img class="brand-ico" src="assets/brands/git.png" width="16" height="16" alt="" aria-hidden="true">
+                            Git
+                        </li>
+                    </ul>
+                </div>
+                <div class="hero__preview">
+                    <div class="browser">
+                        <div class="browser__bar">
+                            <span class="browser__dot"></span>
+                            <span class="browser__dot"></span>
+                            <span class="browser__dot"></span>
+                            <span class="browser__url">localhost:5000</span>
+                        </div>
+                        <div class="browser__body">
+                            <div class="graph-demo" aria-label="Animated graph editor preview">
+                                <aside class="graph-demo__sidebar">
+                                    <div class="graph-demo__sidebar-title">Scopes</div>
+                                    <div class="graph-demo__scope is-active"></div>
+                                    <div class="graph-demo__scope"></div>
+                                    <div class="graph-demo__scope"></div>
+                                </aside>
+                                <div class="graph-demo__canvas">
+                                    <svg viewBox="0 0 420 240" role="img" aria-hidden="true">
+                                        <defs>
+                                            <linearGradient id="g-edge" x1="0%" y1="0%" x2="100%" y2="0%">
+                                                <stop offset="0%" stop-color="#0d9488"/>
+                                                <stop offset="100%" stop-color="#0284c7"/>
+                                            </linearGradient>
+                                        </defs>
+                                        <g class="graph-demo__grid">
+                                            <path d="M0 40 H420 M0 80 H420 M0 120 H420 M0 160 H420 M0 200 H420"/>
+                                            <path d="M40 0 V240 M80 0 V240 M120 0 V240 M160 0 V240 M200 0 V240 M240 0 V240 M280 0 V240 M320 0 V240 M360 0 V240"/>
+                                        </g>
+                                        <path class="graph-demo__edge graph-demo__edge--1" d="M115 75 L195 55" stroke="url(#g-edge)" stroke-width="2" fill="none"/>
+                                        <path class="graph-demo__edge graph-demo__edge--2" d="M195 55 L275 95" stroke="url(#g-edge)" stroke-width="2" fill="none"/>
+                                        <path class="graph-demo__edge graph-demo__edge--3" d="M115 75 L155 175" stroke="url(#g-edge)" stroke-width="2" fill="none"/>
+                                        <path class="graph-demo__edge graph-demo__edge--4" d="M155 175 L275 95" stroke="url(#g-edge)" stroke-width="2" fill="none"/>
+                                        <g class="graph-demo__node graph-demo__node--1">
+                                            <rect x="65" y="50" width="90" height="34" rx="8" class="graph-demo__node-box"/>
+                                            <text x="110" y="71" text-anchor="middle" class="graph-demo__node-label">Module A</text>
+                                        </g>
+                                        <g class="graph-demo__node graph-demo__node--2">
+                                            <rect x="155" y="30" width="90" height="34" rx="8" class="graph-demo__node-box"/>
+                                            <text x="200" y="51" text-anchor="middle" class="graph-demo__node-label">Module B</text>
+                                        </g>
+                                        <g class="graph-demo__node graph-demo__node--3">
+                                            <rect x="235" y="70" width="90" height="34" rx="8" class="graph-demo__node-box"/>
+                                            <text x="280" y="91" text-anchor="middle" class="graph-demo__node-label">Module C</text>
+                                        </g>
+                                        <g class="graph-demo__node graph-demo__node--4">
+                                            <rect x="115" y="150" width="90" height="34" rx="8" class="graph-demo__node-box graph-demo__node-box--active"/>
+                                            <text x="160" y="171" text-anchor="middle" class="graph-demo__node-label graph-demo__node-label--active">Step 1 ✓</text>
+                                        </g>
+                                        <circle class="graph-demo__pulse" cx="160" cy="167" r="28"/>
+                                    </svg>
+                                </div>
+                                <aside class="graph-demo__panel">
+                                    <div class="graph-demo__panel-line w70"></div>
+                                    <div class="graph-demo__panel-line"></div>
+                                    <div class="graph-demo__panel-line"></div>
+                                    <div class="graph-demo__panel-line w50"></div>
+                                </aside>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="metrics">
+            <div class="wrap metrics__grid">
+                <div><strong>7</strong><span>Dependency types</span></div>
+                <div><strong>11</strong><span>UI color themes</span></div>
+                <div><strong>500</strong><span>Backups per workspace</span></div>
+                <div><strong>100%</strong><span>Offline capable</span></div>
+            </div>
+        </section>
+
+        <section class="section" id="features">
+            <div class="wrap">
+                <header class="section__head">
+                    <p class="label">Capabilities</p>
+                    <h2>Built for real QA workflows</h2>
+                    <p class="section__desc">From manual test design to automation handoff — without a central server or cloud account.</p>
+                </header>
+                <div class="features">
+                    <article class="feature">
+                        <h3>Two-level graph editor</h3>
+                        <p>Product overview with modules, then step-level flows inside each module. Breadcrumbs, groups, and cross-module links.</p>
+                    </article>
+                    <article class="feature">
+                        <h3>Structured test data</h3>
+                        <p>Sections and fields per step, drag-to-reorder, Excel paste, screenshot attachments, pass/fail/blocked status.</p>
+                    </article>
+                    <article class="feature">
+                        <h3>Excel import & export</h3>
+                        <p>Styled workbooks with round-trip fidelity via a hidden <code>_META</code> sheet.</p>
+                    </article>
+                    <article class="feature">
+                        <h3>Team bundles</h3>
+                        <p>Export ZIP with scopes and screenshots. Import with a diff review tree — accept only what you need.</p>
+                    </article>
+                    <article class="feature">
+                        <h3>Workspace profiles</h3>
+                        <p>Isolated SQLite database per QA or environment. Verified scope lock for release-ready test scopes.</p>
+                    </article>
+                    <article class="feature">
+                        <h3>Automation export</h3>
+                        <p>Structured JSON plus Playwright and Cypress starter files generated from your graph.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="section section--alt" id="screenshots">
+            <div class="wrap">
+                <header class="section__head">
+                    <p class="label">Product</p>
+                    <h2>Screenshots</h2>
+                    <p class="section__desc">Graph editor, Excel workflows, and team bundle sync.</p>
+                </header>
+                <div class="shots">
+                    <figure class="shot">
+                        <img src="media/hero-preview.png" alt="Graph editor interface">
+                        <figcaption>
+                            <img class="shot-ico" src="assets/brands/graph.png" width="16" height="16" alt="" aria-hidden="true">
+                            Graph editor — modules, steps, dependencies
+                        </figcaption>
+                    </figure>
+                    <figure class="shot">
+                        <img src="media/feature-export.png" alt="Excel export interface">
+                        <figcaption>
+                            <img class="shot-ico" src="assets/brands/excel.png" width="16" height="16" alt="" aria-hidden="true">
+                            Excel export & automation handoff
+                        </figcaption>
+                    </figure>
+                    <figure class="shot">
+                        <img src="media/feature-team.png" alt="Team bundle import review">
+                        <figcaption>
+                            <img class="shot-ico" src="assets/brands/bundle.png" width="16" height="16" alt="" aria-hidden="true">
+                            Team bundle — diff review on import
+                        </figcaption>
+                    </figure>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" id="install">
+            <div class="wrap">
+                <header class="section__head">
+                    <p class="label">Deployment</p>
+                    <h2>Install & run</h2>
+                    <p class="section__desc">Run from source with Python, or pull the official Docker image <code>akaax/synthetix</code>.</p>
+                </header>
+
+                <div class="install">
+                    <div class="install__tabs" role="tablist">
+                        <button type="button" class="install__tab is-active" role="tab" aria-selected="true" data-tab="git">
+                            <img class="brand-ico" src="assets/brands/git.png" width="16" height="16" alt="" aria-hidden="true">
+                            Git clone
+                        </button>
+                        <button type="button" class="install__tab" role="tab" aria-selected="false" data-tab="docker">
+                            <img class="brand-ico" src="assets/brands/docker.png" width="16" height="16" alt="" aria-hidden="true">
+                            Docker
+                        </button>
+                    </div>
+
+                    <div class="install__panel is-active" id="panel-git" role="tabpanel">
+                        <div class="install__layout">
+                            <ol class="steps">
+                                <li><span>1</span><div><strong>Clone the repository</strong><p>Requires Python 3.11+ and pip.</p></div></li>
+                                <li><span>2</span><div><strong>Install dependencies</strong><p><code>pip install -r requirements.txt</code></p></div></li>
+                                <li><span>3</span><div><strong>Start the server</strong><p>Open <code>http://127.0.0.1:5000</code></p></div></li>
+                            </ol>
+                            <div class="code">
+                                <div class="code__head"><span>Terminal</span><button type="button" class="copy-btn">Copy</button></div>
+                                <pre>git clone https://github.com/Ashraf-Khabar/Synthetix.git
+cd Synthetix
+pip install -r requirements.txt
+python app.py</pre>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="install__panel" id="panel-docker" role="tabpanel" hidden>
+                        <div class="install__layout">
+                            <ol class="steps">
+                                <li><span>1</span><div><strong>Pull the image</strong><p><code>akaax/synthetix:latest</code></p></div></li>
+                                <li><span>2</span><div><strong>Mount a volume</strong><p>Persist data at <code>/app/data</code></p></div></li>
+                                <li><span>3</span><div><strong>Open the app</strong><p><code>http://localhost:5000</code></p></div></li>
+                            </ol>
+                            <div class="code">
+                                <div class="code__head"><span>Docker</span><button type="button" class="copy-btn">Copy</button></div>
+                                <pre>docker pull akaax/synthetix:latest
+
+docker run -d \
+  --name synthetix \
+  -p 5000:5000 \
+  -v synthetix-data:/app/data \
+  -e QA_GRAPH_HOST=0.0.0.0 \
+  -e QA_GRAPH_DEBUG=false \
+  akaax/synthetix:latest</pre>
+                            </div>
+                        </div>
+                        <p class="install__note">Or use <code>docker compose up -d</code> with the <code>docker-compose.yml</code> file in the repository root.</p>
+                    </div>
+                </div>
+
+                <div class="env-table-wrap">
+                    <h3 class="env-table__title">Environment variables</h3>
+                    <table class="env-table">
+                        <thead>
+                            <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>QA_GRAPH_HOST</code></td><td>127.0.0.1</td><td>Bind address (use 0.0.0.0 in Docker)</td></tr>
+                            <tr><td><code>QA_GRAPH_PORT</code></td><td>5000</td><td>HTTP port</td></tr>
+                            <tr><td><code>QA_GRAPH_DEBUG</code></td><td>true</td><td>Flask debug mode</td></tr>
+                            <tr><td><code>QA_GRAPH_DATA_DIR</code></td><td>data/</td><td>Data root (database + attachments)</td></tr>
+                            <tr><td><code>QA_GRAPH_DB</code></td><td>data/data_game.db</td><td>Fixed SQLite path</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="cta">
+            <div class="wrap cta__box">
+                <div>
+                    <h2>Start mapping your test flows</h2>
+                    <p>Local data. No signup. Open source under MIT.</p>
+                </div>
+                <div class="cta__actions">
+                    <a class="btn btn--primary btn--lg" href="https://github.com/Ashraf-Khabar/Synthetix" target="_blank" rel="noopener">
+                        <img class="brand-ico brand-ico--on-primary" src="assets/brands/github.png" width="18" height="18" alt="" aria-hidden="true">
+                        Clone on GitHub
+                    </a>
+                    <a class="btn btn--outline btn--lg" href="https://hub.docker.com/r/akaax/synthetix" target="_blank" rel="noopener">
+                        <img class="brand-ico" src="assets/brands/docker.png" width="18" height="18" alt="" aria-hidden="true">
+                        Docker Hub
+                    </a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="wrap footer__inner">
+            <div class="footer__brand">
+                <img src="assets/logo-icon.png" width="28" height="28" alt="">
+                <span>SYNTHETIX</span>
+            </div>
+            <p class="footer__copy">QA test data & flow maps · MIT License · Ashraf-khabar</p>
+            <nav class="footer__links">
+                <a href="https://github.com/Ashraf-Khabar/Synthetix" target="_blank" rel="noopener">
+                    <img class="brand-ico" src="assets/brands/github.png" width="14" height="14" alt="" aria-hidden="true">
+                    GitHub
+                </a>
+                <a href="https://hub.docker.com/r/akaax/synthetix" target="_blank" rel="noopener">
+                    <img class="brand-ico" src="assets/brands/docker.png" width="14" height="14" alt="" aria-hidden="true">
+                    Docker Hub
+                </a>
+                <a href="https://github.com/Ashraf-Khabar/Synthetix#readme" target="_blank" rel="noopener">
+                    <img class="brand-ico" src="assets/brands/git.png" width="14" height="14" alt="" aria-hidden="true">
+                    Documentation
+                </a>
+            </nav>
+        </div>
+    </footer>
+
+    <script src="js/site.js"></script>
+</body>
+</html>

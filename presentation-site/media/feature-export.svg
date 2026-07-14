@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-label="Export preview">
+  <rect width="800" height="480" rx="16" fill="#0f172a"/>
+  <rect x="40" y="40" width="720" height="400" rx="12" fill="#111827" stroke="#334155"/>
+  <rect x="60" y="70" width="180" height="36" rx="8" fill="#134e4a"/>
+  <rect x="250" y="70" width="120" height="36" rx="8" fill="#1e293b"/>
+  <rect x="380" y="70" width="140" height="36" rx="8" fill="#1e293b"/>
+  <rect x="80" y="130" width="640" height="280" rx="10" fill="#0b1220" stroke="#475569"/>
+  <rect x="110" y="160" width="200" height="16" rx="4" fill="#14b8a6"/>
+  <rect x="110" y="190" width="580" height="12" rx="4" fill="#334155"/>
+  <rect x="110" y="212" width="520" height="12" rx="4" fill="#334155"/>
+  <rect x="110" y="250" width="180" height="14" rx="4" fill="#38bdf8"/>
+  <rect x="110" y="276" width="560" height="10" rx="4" fill="#1e293b"/>
+  <rect x="110" y="296" width="560" height="10" rx="4" fill="#1e293b"/>
+  <rect x="110" y="316" width="560" height="10" rx="4" fill="#1e293b"/>
+  <rect x="110" y="350" width="120" height="36" rx="8" fill="#14b8a6"/>
+  <text x="400" y="450" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="16">Excel · Team bundle · Automation JSON</text>
+</svg>
