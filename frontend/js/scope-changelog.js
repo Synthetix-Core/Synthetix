@@ -1,5 +1,6 @@
 import { formatWorkspaceProfileLabel, getActiveWorkspaceProfile } from "./profile-store.js";
 import { getUserSettings } from "./user-settings.js";
+import { t } from "./i18n.js";
 
 function newId() {
     return crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -192,12 +193,13 @@ export function isScopeComplete(status) {
 }
 
 export function scopeStatusLabel(status) {
-    const labels = {
-        [SCOPE_STATUS.COMPLETE]: "Complete",
-        [SCOPE_STATUS.IN_PROGRESS]: "In progress",
-        [SCOPE_STATUS.NOT_COMPLETE]: "Not complete",
+    const keys = {
+        complete: "scopeStatus.complete",
+        in_progress: "scopeStatus.inProgress",
+        not_complete: "scopeStatus.notComplete",
     };
-    return labels[status] || "Not complete";
+    const key = keys[status];
+    return key ? t(key) : t("scopeStatus.notComplete");
 }
 
 export function updateScopeStatus(data, status) {

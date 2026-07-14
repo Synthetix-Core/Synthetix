@@ -1,4 +1,5 @@
 import { syncNodeEditorPopupVisible } from "./node-editor-layout.js";
+import { t } from "./i18n.js";
 
 let appLoadingSplashTimer = null;
 let appLoadingSplashVisible = false;
@@ -122,14 +123,14 @@ export function resetWorkspaceUi() {
     const panelTitle = document.querySelector(".panel-title h2");
     const panelSub = document.querySelector(".panel-sub");
     if (panelTitle) {
-        panelTitle.textContent = "Test step editor";
+        panelTitle.textContent = t("panel.stepEditor");
     }
     if (panelSub) {
-        panelSub.textContent = "Test data, UI targets, actions, and assertions";
+        panelSub.textContent = t("panel.stepEditorSub");
     }
 
     hideNodePanel();
-    setStatus("Create or select a test scope to begin");
+    setStatus(t("toast.createScopeSelect"));
 }
 
 export function setProjectActionsVisible(visible) {
@@ -157,12 +158,12 @@ export function showNodePanel() {
     emitPanelChange();
 }
 
-const PANEL_EMPTY_HTML = `<i class="icon-pointer"></i><p>Select a test step to edit, a dependency to configure, or drag the + handle to connect steps.</p>`;
+const PANEL_EMPTY_HTML = () => `<i class="icon-pointer"></i><p>${t("panel.selectStepEmpty")}</p>`;
 
 export function resetEmptyPanel() {
     const empty = document.getElementById("node-empty");
     if (empty) {
-        empty.innerHTML = PANEL_EMPTY_HTML;
+        empty.innerHTML = PANEL_EMPTY_HTML();
     }
 }
 
@@ -179,8 +180,8 @@ export function showMultiSelectPanel(count) {
     empty.classList.remove("hidden");
     empty.innerHTML = `
         <i class="icon-layers"></i>
-        <p><strong>${count} test steps selected</strong></p>
-        <p class="panel-empty-hint">Hold Ctrl and click to add or remove steps. Press Delete or use the Delete button to remove them.</p>`;
+        <p><strong>${t("panel.multiSelect", { count })}</strong></p>
+        <p class="panel-empty-hint">${t("panel.multiSelectHint")}</p>`;
     document.activeElement?.blur?.();
     syncNodeEditorPopupVisible(true);
     emitPanelChange();
@@ -226,7 +227,7 @@ export function setDirtyIndicator(visible, { saving = false } = {}) {
     }
     if (indicator) {
         indicator.classList.toggle("hidden", !visible);
-        indicator.textContent = saving ? "Saving…" : (visible ? "Unsaved changes" : "");
+        indicator.textContent = saving ? t("status.saving") : (visible ? t("status.unsaved") : "");
         indicator.classList.toggle("save-pending", visible && !saving);
         indicator.classList.toggle("save-ok", false);
         indicator.classList.toggle("save-error", false);
@@ -264,12 +265,12 @@ export function showUnsavedDialog() {
 
 /** @returns {Promise<"cancel"|"node"|"module">} */
 export function showDeleteChoiceDialog({
-    title = "Delete selection",
+    title = t("dialog.deleteSelectionTitle"),
     message = "",
     hint = "",
-    nodeLabel = "Remove from overview",
-    moduleLabel = "Delete module",
-    cancelLabel = "Cancel",
+    nodeLabel = t("dialog.deleteModuleOverview"),
+    moduleLabel = t("dialog.deleteModulePermanent"),
+    cancelLabel = t("common.cancel"),
     icon = "icon-trash-2",
 } = {}) {
     return new Promise((resolve) => {

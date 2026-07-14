@@ -911,8 +911,30 @@ body.sidebar-collapsed .sidebar-toggle-btn i {
 }
 
 .scope-folder-add-btn {
-    padding: 4px 8px;
+    padding: 4px 10px;
     font-size: 0.72rem;
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.scope-folder-add-btn:hover {
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--accent);
+}
+
+.scope-list-toolbar-hint {
+    margin: 0 0 8px;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    color: var(--text-muted);
+}
+
+.empty-state-hint {
+    margin-top: 8px;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-muted);
 }
 
 .scope-list-root-item {
@@ -937,6 +959,7 @@ body.sidebar-collapsed .sidebar-toggle-btn i {
     padding: 8px 10px;
     background: var(--surface);
     border-bottom: 1px solid transparent;
+    cursor: pointer;
 }
 
 .scope-folder.is-collapsed .scope-folder-header {

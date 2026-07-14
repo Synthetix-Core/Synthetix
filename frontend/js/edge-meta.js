@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 export const DEPENDENCY_TYPES = {
     required: {
         label: "Blocking",
@@ -55,7 +57,13 @@ export function resolveDependency(type) {
 }
 
 export function getDependencyMeta(type) {
-    return DEPENDENCY_TYPES[resolveDependency(type)];
+    const key = resolveDependency(type);
+    const base = DEPENDENCY_TYPES[key];
+    return {
+        ...base,
+        label: t(`deps.${key}.label`, {}, base.label),
+        hint: t(`deps.${key}.hint`, {}, base.hint),
+    };
 }
 
 export function decorateEdge(edge, isDark = false) {

@@ -12,6 +12,10 @@
             var t = localStorage.getItem("qa-graph-theme") || "teal";
             if (t === "light") t = "teal";
             document.documentElement.setAttribute("data-theme", t);
+            try {
+                var s = JSON.parse(localStorage.getItem("qa-user-settings") || "{}");
+                if (s.locale === "fr" || s.locale === "en") document.documentElement.lang = s.locale;
+            } catch (e) {}
         })();
     </script>
     <link rel="stylesheet" href="vendor/lucide/lucide.min.css">
@@ -29,32 +33,35 @@
                     <p class="subtitle">QA test data &amp; flow maps</p>
                 </div>
             </div>
-            <button type="button" id="btn-sidebar-toggle" class="sidebar-rail-btn sidebar-toggle-btn" data-tooltip="Collapse sidebar" title="Collapse sidebar" aria-label="Collapse sidebar">
+            <button type="button" id="btn-sidebar-toggle" class="sidebar-rail-btn sidebar-toggle-btn" data-i18n-tooltip="sidebar.collapseSidebar" data-i18n-title="sidebar.collapseSidebar" title="Collapse sidebar" aria-label="Collapse sidebar">
                 <i class="icon-panel-left-close"></i>
             </button>
         </div>
 
         <div class="sidebar-actions">
-            <button id="btn-new-project" type="button" class="sidebar-rail-btn sidebar-rail-primary" data-tooltip="New test scope">
+            <button id="btn-new-project" type="button" class="sidebar-rail-btn sidebar-rail-primary" data-i18n-title="sidebar.newScope" title="New test scope">
                 <i class="icon-plus"></i>
-                <span class="sidebar-rail-label">New test scope</span>
+                <span class="sidebar-rail-label" data-i18n="sidebar.newScope">New test scope</span>
             </button>
-            <button type="button" id="btn-duplicate-scope" class="sidebar-rail-btn" data-tooltip="Duplicate test scope">
+            <button type="button" id="btn-duplicate-scope" class="sidebar-rail-btn" data-i18n-title="sidebar.duplicateScope" title="Duplicate scope">
                 <i class="icon-copy"></i>
-                <span class="sidebar-rail-label">Duplicate scope</span>
+                <span class="sidebar-rail-label" data-i18n="sidebar.duplicateScope">Duplicate scope</span>
             </button>
-            <button type="button" id="btn-export" class="sidebar-rail-btn" data-tooltip="Import, export Excel, team bundles">
+            <button type="button" id="btn-export" class="sidebar-rail-btn" data-i18n-title="sidebar.importExport" title="Import, export Excel, team bundles">
                 <i class="icon-share-2"></i>
-                <span class="sidebar-rail-label">Import / Export</span>
+                <span class="sidebar-rail-label" data-i18n="sidebar.importExport">Import / Export</span>
             </button>
-            <button type="button" id="btn-sidebar-scopes" class="sidebar-rail-btn sidebar-collapsed-only" data-tooltip="Test scopes">
+            <button type="button" id="btn-sidebar-scopes" class="sidebar-rail-btn sidebar-collapsed-only" data-i18n-title="sidebar.showScopes" title="Show test scopes">
                 <i class="icon-folders"></i>
+            </button>
+            <button type="button" id="btn-new-scope-folder-collapsed" class="sidebar-rail-btn sidebar-collapsed-only" data-i18n-title="sidebar.newFolder" title="New folder">
+                <i class="icon-folder-plus"></i>
             </button>
         </div>
 
         <div class="sidebar-body">
             <div id="current-project" class="current-project">
-                <span class="label"><i class="icon-folder-open"></i> Active test scope</span>
+                <span class="label"><i class="icon-folder-open"></i> <span data-i18n="sidebar.activeScope">Active test scope</span></span>
                 <div class="current-project-row">
                     <span id="current-project-title">None</span>
                     <span id="current-project-verified" class="project-status-badge hidden" aria-hidden="true"></span>
@@ -65,11 +72,12 @@
                 <span id="workspace-profile-label">Default</span>
             </div>
             <div class="scope-list-toolbar">
-                <span class="scope-list-toolbar-label">Test scopes</span>
-                <button type="button" id="btn-new-scope-folder" class="btn btn-ghost btn-sm scope-folder-add-btn" title="New folder">
-                    <i class="icon-folder-plus"></i> Folder
+                <span class="scope-list-toolbar-label" data-i18n="sidebar.testScopes">Test scopes</span>
+                <button type="button" id="btn-new-scope-folder" class="btn btn-ghost btn-sm scope-folder-add-btn" data-i18n-title="sidebar.newFolderTitle" title="Create a folder to organize scopes">
+                    <i class="icon-folder-plus"></i> <span data-i18n="sidebar.newFolder">New folder</span>
                 </button>
             </div>
+            <p class="scope-list-toolbar-hint" data-i18n="sidebar.folderHint">Create folders here, then drag scopes into them.</p>
             <div id="project-list" class="project-list"></div>
         </div>
 
@@ -78,13 +86,13 @@
                 <i class="icon-palette"></i>
                 <span class="sidebar-rail-label">Teal</span>
             </button>
-            <a href="settings.html" class="sidebar-rail-btn sidebar-nav-link" data-tooltip="Settings">
+            <a href="settings.html" class="sidebar-rail-btn sidebar-nav-link" data-i18n-tooltip="sidebar.settings" data-i18n-title="sidebar.settings" title="Settings">
                 <i class="icon-settings"></i>
-                <span class="sidebar-rail-label">Settings</span>
+                <span class="sidebar-rail-label" data-i18n="sidebar.settings">Settings</span>
             </a>
-            <button id="btn-delete-project" type="button" class="sidebar-rail-btn sidebar-rail-danger hidden" data-tooltip="Delete test scope">
+            <button id="btn-delete-project" type="button" class="sidebar-rail-btn sidebar-rail-danger hidden" data-i18n-tooltip="sidebar.deleteScope" data-i18n-title="sidebar.deleteScope" title="Delete test scope">
                 <i class="icon-trash-2"></i>
-                <span class="sidebar-rail-label">Delete test scope</span>
+                <span class="sidebar-rail-label" data-i18n="sidebar.deleteScope">Delete test scope</span>
             </button>
         </div>
     </aside>
@@ -104,80 +112,80 @@
 
             <div class="graph-topbar">
                 <div id="toolbar" class="toolbar disabled">
-                <button id="btn-add-node" type="button" class="btn btn-tool" title="Add test step (double-click canvas)">
+                <button id="btn-add-node" type="button" class="btn btn-tool" data-i18n-title="toolbar.addStep" title="Add test step (double-click canvas)">
                     <i class="icon-circle-plus"></i>
-                    <span>Step</span>
+                    <span data-i18n="toolbar.step">Step</span>
                 </button>
-                <button id="btn-add-subproject" type="button" class="btn btn-tool hidden" title="Add test module to overview">
+                <button id="btn-add-subproject" type="button" class="btn btn-tool hidden" data-i18n-title="toolbar.addModule" title="Add test module to overview">
                     <i class="icon-folder-plus"></i>
-                    <span>Module</span>
+                    <span data-i18n="toolbar.module">Module</span>
                 </button>
-                <button id="btn-copy-graph" type="button" class="btn btn-tool" title="Copy selection (Ctrl+C)">
+                <button id="btn-copy-graph" type="button" class="btn btn-tool" data-i18n-title="toolbar.copySelection" title="Copy selection (Ctrl+C)">
                     <i class="icon-clipboard"></i>
-                    <span>Copy</span>
+                    <span data-i18n="toolbar.copy">Copy</span>
                 </button>
-                <button id="btn-paste-graph" type="button" class="btn btn-tool" title="Paste (Ctrl+V)">
+                <button id="btn-paste-graph" type="button" class="btn btn-tool" data-i18n-title="toolbar.paste" title="Paste (Ctrl+V)">
                     <i class="icon-clipboard-paste"></i>
-                    <span>Paste</span>
+                    <span data-i18n="toolbar.paste">Paste</span>
                 </button>
-                <button id="btn-duplicate" type="button" class="btn btn-tool" title="Duplicate selection in place">
+                <button id="btn-duplicate" type="button" class="btn btn-tool" data-i18n-title="toolbar.duplicateSelection" title="Duplicate selection in place">
                     <i class="icon-copy-plus"></i>
-                    <span>Duplicate</span>
+                    <span data-i18n="toolbar.duplicate">Duplicate</span>
                 </button>
-                <button id="btn-add-group" type="button" class="btn btn-tool" title="Group selected steps in a titled rectangle">
+                <button id="btn-add-group" type="button" class="btn btn-tool" data-i18n-title="toolbar.groupSteps" title="Group selected steps in a titled rectangle">
                     <i class="icon-group"></i>
-                    <span>Group</span>
+                    <span data-i18n="toolbar.group">Group</span>
                 </button>
-                <button id="btn-ungroup" type="button" class="btn btn-tool" title="Remove group around selected steps">
+                <button id="btn-ungroup" type="button" class="btn btn-tool" data-i18n-title="toolbar.ungroupSteps" title="Remove group around selected steps">
                     <i class="icon-ungroup"></i>
-                    <span>Ungroup</span>
+                    <span data-i18n="toolbar.ungroup">Ungroup</span>
                 </button>
-                <button id="btn-add-output" type="button" class="btn btn-tool hidden" title="Add exit node — link to other modules or end flow">
+                <button id="btn-add-output" type="button" class="btn btn-tool hidden" data-i18n-title="toolbar.addExit" title="Add exit node — link to other modules or end flow">
                     <i class="icon-log-out"></i>
-                    <span>Exit</span>
+                    <span data-i18n="toolbar.exit">Exit</span>
                 </button>
-                <button id="btn-add-edge" type="button" class="btn btn-tool" title="Link steps: drag + handle or click twice">
+                <button id="btn-add-edge" type="button" class="btn btn-tool" data-i18n-title="toolbar.addDependency" title="Link steps: drag + handle or click twice">
                     <i class="icon-link-2"></i>
-                    <span>Dependency</span>
+                    <span data-i18n="toolbar.dependency">Dependency</span>
                 </button>
-                <select id="default-dependency" class="toolbar-select" title="Default dependency for new links"></select>
+                <select id="default-dependency" class="toolbar-select" data-i18n-title="toolbar.defaultDependency" title="Default dependency for new links"></select>
                 <div class="toolbar-divider"></div>
-                <button id="btn-undo" type="button" class="btn btn-tool" title="Undo (Ctrl+Z)" disabled>
+                <button id="btn-undo" type="button" class="btn btn-tool" data-i18n-title="toolbar.undo" title="Undo (Ctrl+Z)" disabled>
                     <i class="icon-undo-2"></i>
-                    <span>Undo</span>
+                    <span data-i18n="toolbar.undo">Undo</span>
                 </button>
-                <button id="btn-redo" type="button" class="btn btn-tool" title="Redo (Ctrl+Y)" disabled>
+                <button id="btn-redo" type="button" class="btn btn-tool" data-i18n-title="toolbar.redo" title="Redo (Ctrl+Y)" disabled>
                     <i class="icon-redo-2"></i>
-                    <span>Redo</span>
+                    <span data-i18n="toolbar.redo">Redo</span>
                 </button>
-                <button id="btn-search" type="button" class="btn btn-tool" title="Search in scope (Ctrl+F)">
+                <button id="btn-search" type="button" class="btn btn-tool" data-i18n-title="toolbar.searchScope" title="Search in scope (Ctrl+F)">
                     <i class="icon-search"></i>
-                    <span>Search</span>
+                    <span data-i18n="toolbar.search">Search</span>
                 </button>
-                <button id="btn-fit" type="button" class="btn btn-tool" title="Fit view">
+                <button id="btn-fit" type="button" class="btn btn-tool" data-i18n-title="toolbar.fitView" title="Fit view">
                     <i class="icon-maximize-2"></i>
-                    <span>Fit</span>
+                    <span data-i18n="toolbar.fit">Fit</span>
                 </button>
-                <button id="btn-read-node" type="button" class="btn btn-tool" title="Read selected step (test sheet view)">
+                <button id="btn-read-node" type="button" class="btn btn-tool" data-i18n-title="toolbar.readStep" title="Read selected step (test sheet view)">
                     <i class="icon-eye"></i>
-                    <span>Read</span>
+                    <span data-i18n="toolbar.read">Read</span>
                 </button>
                 <div class="toolbar-divider"></div>
-                <button id="btn-overview" type="button" class="btn btn-tool hidden" title="Go to test modules overview">
+                <button id="btn-overview" type="button" class="btn btn-tool hidden" data-i18n-title="toolbar.goOverview" title="Go to test modules overview">
                     <i class="icon-layout-grid"></i>
-                    <span>Overview</span>
+                    <span data-i18n="toolbar.overview">Overview</span>
                 </button>
-                <button id="btn-delete" type="button" class="btn btn-tool btn-danger-soft" title="Delete selection">
+                <button id="btn-delete" type="button" class="btn btn-tool btn-danger-soft" data-i18n-title="toolbar.deleteSelection" title="Delete selection">
                     <i class="icon-trash-2"></i>
-                    <span>Delete</span>
+                    <span data-i18n="toolbar.delete">Delete</span>
                 </button>
             </div>
 
             <div class="graph-topbar-actions">
-                <span id="save-indicator" class="save-indicator hidden">Unsaved changes</span>
-                <button id="btn-save" type="button" class="btn btn-save" title="Save now (Ctrl+S)">
+                <span id="save-indicator" class="save-indicator hidden" data-i18n="status.unsaved">Unsaved changes</span>
+                <button id="btn-save" type="button" class="btn btn-save" data-i18n-title="toolbar.saveNow" title="Save now (Ctrl+S)">
                     <i class="icon-save"></i>
-                    <span>Save</span>
+                    <span data-i18n="toolbar.save">Save</span>
                 </button>
             </div>
         </div>
@@ -188,29 +196,29 @@
         <div id="overview-edge-legend" class="overview-edge-legend hidden" aria-label="Overview link legend">
             <span class="overview-legend-item overview-legend-manual">
                 <span class="overview-legend-line"></span>
-                Module dependency
+                <span data-i18n="overview.moduleDependency">Module dependency</span>
             </span>
         </div>
 
         <div id="overview-empty" class="overview-empty hidden">
             <i class="icon-folder-tree"></i>
-            <h3>Test modules overview</h3>
-            <p>Each module is a separate test flow. Link them to show how areas depend on each other.</p>
+            <h3 data-i18n="overview.title">Test modules overview</h3>
+            <p data-i18n="overview.hint">Each module is a separate test flow. Link them to show how areas depend on each other.</p>
             <button type="button" id="overview-empty-add" class="btn btn-primary">
                 <i class="icon-folder-plus"></i>
-                <span>Add first test module</span>
+                <span data-i18n="overview.addFirst">Add first test module</span>
             </button>
         </div>
 
         <div id="graph-empty" class="graph-empty hidden" aria-hidden="true">
             <i class="icon-map"></i>
-            <h2>No test scope open</h2>
-            <p>Create or select a test scope to map features, steps, inputs, assertions, and test data.</p>
+            <h2 data-i18n="graphEmpty.title">No test scope open</h2>
+            <p data-i18n="graphEmpty.hint">Create or select a test scope to map features, steps, inputs, assertions, and test data.</p>
         </div>
 
         <div id="status-bar">
             <i class="icon-info"></i>
-            <span id="status-text">Ready</span>
+            <span id="status-text" data-i18n="status.ready">Ready</span>
         </div>
     </main>
 
@@ -221,8 +229,8 @@
             <div class="panel-title">
                 <span class="panel-icon"><i class="icon-box"></i></span>
                 <div>
-                    <h2 id="node-editor-title">Test step editor</h2>
-                    <p class="panel-sub">Test data, UI targets, actions, and assertions</p>
+                    <h2 id="node-editor-title" data-i18n="panel.stepEditor">Test step editor</h2>
+                    <p class="panel-sub" data-i18n="panel.stepEditorSub">Test data, UI targets, actions, and assertions</p>
                 </div>
             </div>
             <button type="button" id="node-editor-close" class="btn btn-icon node-editor-close-btn hidden" aria-label="Close editor">
@@ -231,9 +239,9 @@
         </header>
 
         <div id="panel-tabs" class="panel-tabs hidden">
-            <button type="button" class="panel-tab" data-tab="edit"><i class="icon-pencil"></i> Edit</button>
-            <button type="button" class="panel-tab active" data-tab="read"><i class="icon-eye"></i> Read</button>
-            <a id="btn-open-read-page" class="panel-tab-link" href="#" target="_blank" title="Open full read page"><i class="icon-external-link"></i></a>
+            <button type="button" class="panel-tab" data-tab="edit"><i class="icon-pencil"></i> <span data-i18n="panel.editTab">Edit</span></button>
+            <button type="button" class="panel-tab active" data-tab="read"><i class="icon-eye"></i> <span data-i18n="panel.readTab">Read</span></button>
+            <a id="btn-open-read-page" class="panel-tab-link" href="#" target="_blank" data-i18n-title="panel.openReadPage" title="Open full read page"><i class="icon-external-link"></i></a>
         </div>
 
         <div id="scope-meta-panel" class="scope-meta-panel hidden">
@@ -448,17 +456,17 @@
     <div id="unsaved-overlay" class="modal-overlay hidden">
         <div class="modal modal-dialog" role="dialog" aria-labelledby="unsaved-title">
             <header class="modal-header modal-header-dialog">
-                <h3 id="unsaved-title"><i class="icon-alert-triangle"></i> Unsaved changes</h3>
+                <h3 id="unsaved-title"><i class="icon-alert-triangle"></i> <span data-i18n="dialog.unsavedTitle">Unsaved changes</span></h3>
             </header>
             <div class="modal-body">
-                <p id="unsaved-message" class="modal-message">You have unsaved changes. Save before leaving?</p>
+                <p id="unsaved-message" class="modal-message" data-i18n="dialog.unsavedMessage">You have unsaved changes. Save before leaving?</p>
             </div>
             <div class="modal-actions modal-actions-dialog">
-                <button type="button" class="btn btn-ghost" data-unsaved-cancel>Cancel</button>
-                <button type="button" class="btn btn-ghost" data-unsaved-discard>Don't save</button>
+                <button type="button" class="btn btn-ghost" data-unsaved-cancel data-i18n="common.cancel">Cancel</button>
+                <button type="button" class="btn btn-ghost" data-unsaved-discard data-i18n="dialog.leave">Don't save</button>
                 <button type="button" class="btn btn-primary" data-unsaved-save>
                     <i class="icon-save"></i>
-                    Save
+                    <span data-i18n="common.save">Save</span>
                 </button>
             </div>
         </div>

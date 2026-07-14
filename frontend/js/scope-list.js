@@ -3,6 +3,7 @@ import {
     normalizeScopeLayout,
     toggleFolderCollapsed,
 } from "./scope-layout.js";
+import { t } from "./i18n.js";
 
 function escapeHtml(text) {
     return String(text ?? "")
@@ -62,14 +63,14 @@ function buildFolderHtml(folder, projectsByName, renderBadge, collapsed) {
                 data-drop-id="${escapeHtml(folder.id)}">
                 <span class="project-item-drag-handle scope-folder-drag-handle"
                     draggable="true"
-                    title="Drag folder"
-                    aria-label="Drag folder">
+                    title="${t("sidebar.dragFolder")}"
+                    aria-label="${t("sidebar.dragFolder")}">
                     <i class="icon-grip-vertical"></i>
                 </span>
                 <button type="button"
                     class="scope-folder-toggle"
                     aria-expanded="${collapsed ? "false" : "true"}"
-                    title="${collapsed ? "Expand folder" : "Collapse folder"}">
+                    title="${collapsed ? t("sidebar.expandFolder") : t("sidebar.collapseFolder")}">
                     <i class="icon-chevron-down"></i>
                 </button>
                 <i class="icon-folders scope-folder-icon"></i>
@@ -77,21 +78,21 @@ function buildFolderHtml(folder, projectsByName, renderBadge, collapsed) {
                 <span class="scope-folder-count">${folder.scopes.length}</span>
                 <button type="button"
                     class="scope-folder-rename"
-                    title="Rename folder"
-                    aria-label="Rename folder">
+                    title="${t("sidebar.renameFolder")}"
+                    aria-label="${t("sidebar.renameFolder")}">
                     <i class="icon-pencil"></i>
                 </button>
                 <button type="button"
                     class="scope-folder-delete"
-                    title="Delete folder (scopes move to root)"
-                    aria-label="Delete folder">
+                    title="${t("sidebar.deleteFolder")}"
+                    aria-label="${t("sidebar.deleteFolder")}">
                     <i class="icon-trash-2"></i>
                 </button>
             </div>
             <div class="scope-folder-body"
                 data-drop-container="${escapeHtml(folder.id)}"
                 data-drop-kind="folder-body">
-                ${scopesHtml || '<p class="scope-folder-empty">Drop scopes here</p>'}
+                ${scopesHtml || `<p class="scope-folder-empty">${t("sidebar.emptyFolder")}</p>`}
             </div>
         </div>`;
 }
@@ -130,7 +131,7 @@ export function renderScopeListTree({
     container.innerHTML = html || `
         <div class="empty-state">
             <i class="icon-inbox"></i>
-            <p>No test scopes yet.</p>
+            <p>${t("sidebar.noScopesYet")}</p>
         </div>`;
 
     container.querySelectorAll(".project-item").forEach((item) => {
@@ -343,6 +344,22 @@ export function bindScopeListInteractions({
                 return;
             }
             onLayoutChange(toggleFolderCollapsed(layout, folderId));
+        });
+    });
+
+    container.querySelectorAll(".scope-folder-header").forEach((header) => {
+        header.addEventListener("click", (event) => {
+            if (event.target.closest(".scope-folder-toggle, .scope-folder-rename, .scope-folder-delete, .scope-folder-drag-handle")) {
+                return;
+            }
+            const folderId = header.closest("[data-folder-id]")?.dataset.folderId;
+            const folderEl = header.closest(".scope-folder");
+            if (!folderId || !folderEl) {
+                return;
+            }
+            if (folderEl.classList.contains("is-collapsed")) {
+                onLayoutChange(toggleFolderCollapsed(layout, folderId));
+            }
         });
     });
 
