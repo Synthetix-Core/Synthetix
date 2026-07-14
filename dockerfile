@@ -13,7 +13,9 @@ COPY requirements.txt .
 
 # FIX: Add --require-hashes to ensure files haven't been tampered with
 # FIX: Add --only-binary :all: to prevent arbitrary setup.py execution
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && /opt/venv/bin/python -m pip show gunicorn \
+    && test -x /opt/venv/bin/gunicorn
 
 # ---------------------------------------------------------
 FROM python:3.11-slim
@@ -31,4 +33,4 @@ USER appuser
 
 EXPOSE 5000
 
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "app:app"]
+CMD ["/opt/venv/bin/gunicorn", "--bind", "0.0.0.0:5000", "app:app"]
