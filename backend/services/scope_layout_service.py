@@ -1,6 +1,6 @@
 """Workspace sidebar layout for test scopes (folders and order).
 
-Stored separately from scope payloads so export/import/Excel flows are unaffected.
+Stored separately from scope payloads; included in team bundle ZIP as scope-layout.json.
 """
 
 from __future__ import annotations
@@ -95,6 +95,100 @@ def normalize_layout(layout: dict[str, Any] | None, scope_names: list[str]) -> d
         "tree": tree,
         "collapsedFolderIds": collapsed,
     }
+
+
+def strip_scopes_from_layout(
+    layout: dict[str, Any] | None,
+    scope_names: set[str],
+) -> dict[str, Any]:
+    """Remove scopes from a layout tree; drop folders that become empty."""
+    tree: list[dict[str, Any]] = []
+    for node in (layout or {}).get("tree") or []:
+        if not isinstance(node, dict):
+            continue
+        node_type = node.get("type")
+        if node_type == "folder":
+            scopes = [
+                name
+                for name in (node.get("scopes") or [])
+                if isinstance(name, str) and name not in scope_names
+            ]
+            if scopes:
+                tree.append({
+                    "type": "folder",
+                    "id": node.get("id"),
+                    "label": node.get("label") or "Folder",
+                    "scopes": scopes,
+                })
+        elif node_type == "scope":
+            name = node.get("name")
+            if isinstance(name, str) and name not in scope_names:
+                tree.append({"type": "scope", "name": name})
+
+    folder_ids = {node["id"] for node in tree if node.get("type") == "folder" and node.get("id")}
+    collapsed = [
+        folder_id
+        for folder_id in ((layout or {}).get("collapsedFolderIds") or [])
+        if isinstance(folder_id, str) and folder_id in folder_ids
+    ]
+    return {
+        "version": LAYOUT_VERSION,
+        "tree": tree,
+        "collapsedFolderIds": collapsed,
+    }
+
+
+def merge_bundle_layout(
+    existing: dict[str, Any] | None,
+    imported: dict[str, Any] | None,
+    applied_scope_names: list[str],
+    all_scope_names: list[str],
+) -> dict[str, Any]:
+    """Merge sidebar folders/order from a team bundle into the active workspace."""
+    applied = set(applied_scope_names)
+    remaining_names = [name for name in all_scope_names if name not in applied]
+
+    stripped = strip_scopes_from_layout(existing, applied)
+    stripped_norm = normalize_layout(stripped, remaining_names) if remaining_names else _empty_layout()
+
+    if not imported or not (imported.get("tree") or []):
+        combined = {
+            "version": LAYOUT_VERSION,
+            "tree": stripped_norm.get("tree") or [],
+            "collapsedFolderIds": stripped_norm.get("collapsedFolderIds") or [],
+        }
+        return normalize_layout(combined, all_scope_names)
+
+    imported_norm = normalize_layout(imported, list(applied))
+    imported_folder_ids = {
+        node["id"]
+        for node in imported_norm.get("tree") or []
+        if node.get("type") == "folder" and node.get("id")
+    }
+    stripped_tree = [
+        node
+        for node in (stripped_norm.get("tree") or [])
+        if not (node.get("type") == "folder" and node.get("id") in imported_folder_ids)
+    ]
+    merged_tree = (imported_norm.get("tree") or []) + stripped_tree
+    collapsed: list[str] = []
+    seen_collapsed: set[str] = set()
+    for folder_id in (
+        *(imported_norm.get("collapsedFolderIds") or []),
+        *(stripped_norm.get("collapsedFolderIds") or []),
+    ):
+        if isinstance(folder_id, str) and folder_id not in seen_collapsed:
+            seen_collapsed.add(folder_id)
+            collapsed.append(folder_id)
+
+    return normalize_layout(
+        {
+            "version": LAYOUT_VERSION,
+            "tree": merged_tree,
+            "collapsedFolderIds": collapsed,
+        },
+        all_scope_names,
+    )
 
 
 class ScopeLayoutService:

@@ -894,6 +894,11 @@ body.sidebar-collapsed .sidebar-toggle-btn i {
     gap: 6px;
 }
 
+.project-list > .scope-list-root-item,
+.project-list > .scope-folder {
+    flex-shrink: 0;
+}
+
 .scope-list-toolbar {
     display: flex;
     align-items: center;
@@ -946,6 +951,7 @@ body.sidebar-collapsed .sidebar-toggle-btn i {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    flex-shrink: 0;
     border: 1px solid var(--border);
     border-radius: 10px;
     background: color-mix(in srgb, var(--surface-muted) 70%, var(--surface));
@@ -1059,6 +1065,7 @@ body.sidebar-collapsed .sidebar-toggle-btn i {
     flex-direction: column;
     gap: 4px;
     padding: 6px;
+    min-height: 40px;
 }
 
 .scope-folder.is-collapsed .scope-folder-body {
@@ -1106,6 +1113,8 @@ body.sidebar-collapsed .sidebar-toggle-btn i {
     margin: 2px 0;
     border-radius: 999px;
     background: var(--accent);
+    flex-shrink: 0;
+    pointer-events: none;
 }
 
 .scope-meta-panel {
