@@ -152,11 +152,18 @@ export function bindScopeListInteractions({
     onDeleteFolder,
     runWithUnsavedGuard,
 }) {
+    if (container._scopeListAbort) {
+        container._scopeListAbort.abort();
+    }
+    const abort = new AbortController();
+    container._scopeListAbort = abort;
+    const { signal } = abort;
+
     let dragPayload = null;
     let dropMarker = null;
 
     function ensureDropMarker() {
-        if (!dropMarker) {
+        if (!dropMarker || !dropMarker.isConnected) {
             dropMarker = document.createElement("div");
             dropMarker.className = "scope-drop-marker";
         }
@@ -228,12 +235,12 @@ export function bindScopeListInteractions({
             host.classList.add("is-dragging");
             event.dataTransfer.effectAllowed = "move";
             event.dataTransfer.setData("text/plain", JSON.stringify(dragPayload));
-        });
+        }, { signal });
 
         handle.addEventListener("dragend", () => {
             dragPayload = null;
             clearDropUi();
-        });
+        }, { signal });
     });
 
     const dropZones = [
@@ -263,13 +270,13 @@ export function bindScopeListInteractions({
                     row.parentElement.insertBefore(marker, row.parentElement.children[target.index] || null);
                 }
             }
-        });
+        }, { signal });
 
         zone.addEventListener("dragleave", (event) => {
             if (!zone.contains(event.relatedTarget)) {
                 zone.classList.remove("drag-over");
             }
-        });
+        }, { signal });
 
         zone.addEventListener("drop", (event) => {
             event.preventDefault();
@@ -291,7 +298,7 @@ export function bindScopeListInteractions({
 
             const next = applyLayoutMove(layout, dragPayload, target);
             onLayoutChange(next);
-        });
+        }, { signal });
     });
 
     container.querySelectorAll(".scope-folder-header").forEach((header) => {
@@ -301,8 +308,8 @@ export function bindScopeListInteractions({
             }
             event.preventDefault();
             header.classList.add("drag-over");
-        });
-        header.addEventListener("dragleave", () => header.classList.remove("drag-over"));
+        }, { signal });
+        header.addEventListener("dragleave", () => header.classList.remove("drag-over"), { signal });
         header.addEventListener("drop", (event) => {
             if (!dragPayload || dragPayload.kind !== "scope") {
                 return;
@@ -321,7 +328,7 @@ export function bindScopeListInteractions({
                 mode: "inside",
             });
             onLayoutChange(next);
-        });
+        }, { signal });
     });
 
     container.querySelectorAll(".project-item[data-scope-name]").forEach((item) => {
@@ -333,7 +340,7 @@ export function bindScopeListInteractions({
             runWithUnsavedGuard(async () => {
                 await onOpenScope(name);
             });
-        });
+        }, { signal });
     });
 
     container.querySelectorAll(".scope-folder-toggle").forEach((button) => {
@@ -344,7 +351,7 @@ export function bindScopeListInteractions({
                 return;
             }
             onLayoutChange(toggleFolderCollapsed(layout, folderId));
-        });
+        }, { signal });
     });
 
     container.querySelectorAll(".scope-folder-header").forEach((header) => {
@@ -360,7 +367,7 @@ export function bindScopeListInteractions({
             if (folderEl.classList.contains("is-collapsed")) {
                 onLayoutChange(toggleFolderCollapsed(layout, folderId));
             }
-        });
+        }, { signal });
     });
 
     container.querySelectorAll(".scope-folder-rename").forEach((button) => {
@@ -372,7 +379,7 @@ export function bindScopeListInteractions({
                 return;
             }
             await onRenameFolder(folderId, folder.label);
-        });
+        }, { signal });
     });
 
     container.querySelectorAll(".scope-folder-delete").forEach((button) => {
@@ -383,6 +390,6 @@ export function bindScopeListInteractions({
                 return;
             }
             await onDeleteFolder(folderId);
-        });
+        }, { signal });
     });
 }

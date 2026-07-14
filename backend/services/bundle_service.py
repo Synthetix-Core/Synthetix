@@ -15,9 +15,10 @@ from typing import Any
 
 from backend.runtime import get_attachment_service, get_profile_paths, get_project_service
 from backend.services.excel_format import normalize_project, resolve_attachment_path
+from backend.services.scope_layout_service import ScopeLayoutService, merge_bundle_layout, normalize_layout
 
 BUNDLE_FORMAT = "data-game-bundle"
-BUNDLE_VERSION = "1.1"
+BUNDLE_VERSION = "1.2"
 _SYNTH_EDGE_PREFIX = "xmod:"
 
 META_KEYS = ("description", "release", "ciPipelineUrl", "changelog")
@@ -332,12 +333,20 @@ class BundleExportService:
                 if path:
                     archive.write(path, f"attachments/{filename}")
 
+            layout_service = ScopeLayoutService(get_profile_paths())
+            scope_layout = layout_service.load_layout(exported_scopes)
+            archive.writestr(
+                "scope-layout.json",
+                json.dumps(scope_layout, ensure_ascii=False, indent=2).encode("utf-8"),
+            )
+
             manifest = {
                 "format": BUNDLE_FORMAT,
                 "version": BUNDLE_VERSION,
                 "exportedAt": _utc_now(),
                 "scopes": exported_scopes,
                 "attachments": sorted(all_attachments),
+                "scopeLayout": True,
             }
             archive.writestr(
                 "manifest.json",
@@ -397,10 +406,20 @@ class BundleImportService:
             for filename in os.listdir(attachments_dir):
                 bundled_attachments[filename] = os.path.join(attachments_dir, filename)
 
+        scope_layout = None
+        layout_path = os.path.join(root, "scope-layout.json")
+        if os.path.isfile(layout_path):
+            try:
+                with open(layout_path, encoding="utf-8") as handle:
+                    scope_layout = json.load(handle)
+            except (OSError, json.JSONDecodeError):
+                scope_layout = None
+
         return {
             "manifest": manifest,
             "scopes": incoming,
             "attachments": bundled_attachments,
+            "scopeLayout": scope_layout,
             "root": root,
         }
 
@@ -469,6 +488,12 @@ class BundleImportService:
             with open(os.path.join(scopes_dir, f"{scope_name}.json"), "w", encoding="utf-8") as handle:
                 json.dump(payload, handle, ensure_ascii=False, indent=2)
 
+        layout_service = ScopeLayoutService(source_paths)
+        scope_layout = layout_service.load_layout(sorted(incoming.keys()))
+        with open(os.path.join(root, "scope-layout.json"), "w", encoding="utf-8") as handle:
+            json.dump(scope_layout, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+
         manifest = {
             "format": BUNDLE_FORMAT,
             "version": BUNDLE_VERSION,
@@ -476,6 +501,7 @@ class BundleImportService:
             "scopes": sorted(incoming.keys()),
             "attachments": sorted(bundled_attachments.keys()),
             "sourceProfile": source,
+            "scopeLayout": True,
         }
         with open(os.path.join(root, "manifest.json"), "w", encoding="utf-8") as handle:
             json.dump(manifest, handle, ensure_ascii=False, indent=2)
@@ -539,6 +565,19 @@ class BundleImportService:
                 merged = remap_attachment_urls(merged, self._install_attachments(bundle, merged))
                 self.projects.save_project(scope_name, merged, revive_deleted=True)
                 applied.append(scope_name)
+
+            if applied and bundle.get("scopeLayout") is not None:
+                paths = get_profile_paths()
+                layout_service = ScopeLayoutService(paths)
+                all_names = [row["name"] for row in self.projects.list_projects()]
+                current_layout = layout_service.load_layout(all_names)
+                merged_layout = merge_bundle_layout(
+                    current_layout,
+                    bundle["scopeLayout"],
+                    applied,
+                    all_names,
+                )
+                layout_service.save_layout(merged_layout, all_names)
         finally:
             shutil.rmtree(root, ignore_errors=True)
 

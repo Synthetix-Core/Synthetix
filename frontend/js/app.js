@@ -1922,6 +1922,10 @@ function renderScopeListUi(projects, activeName = currentProjectName) {
     }
 
     const hasFolders = layoutHasFolders(scopeLayout);
+    const hintEl = document.querySelector(".scope-list-toolbar-hint");
+    if (hintEl) {
+        hintEl.classList.toggle("hidden", hasFolders);
+    }
 
     if (projects.length === 0 && !hasFolders) {
         ui.projectList.innerHTML = `
@@ -1994,8 +1998,11 @@ async function createScopeFolder() {
         return;
     }
     const projects = await fetchProjects();
-    await persistScopeLayout(createFolderInLayout(scopeLayout, label), projects.map((project) => project.name));
+    const folderLayout = createFolderInLayout(scopeLayout, label, 0);
+    await persistScopeLayout(folderLayout, projects.map((project) => project.name));
     renderScopeListUi(projects, currentProjectName);
+    const folderEl = ui.projectList?.querySelector(".scope-folder");
+    folderEl?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     toast(t("folder.created"), "success");
 }
 
