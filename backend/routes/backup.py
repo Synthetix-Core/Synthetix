@@ -1,7 +1,7 @@
-from flask import Blueprint, jsonify, send_file
+from flask import Blueprint, jsonify, request, send_file
 
 from backend.runtime import get_profile_paths
-from backend.services.backup_service import create_backup, list_backups, resolve_backup_path
+from backend.services.backup_service import create_backup, list_backups_page, resolve_backup_path
 
 backup_bp = Blueprint("backup", __name__, url_prefix="/api/backup")
 
@@ -9,7 +9,20 @@ backup_bp = Blueprint("backup", __name__, url_prefix="/api/backup")
 @backup_bp.route("", methods=["GET"])
 def get_backups():
     paths = get_profile_paths()
-    return jsonify({"status": "success", "backups": list_backups(paths)})
+    page = request.args.get("page", 1, type=int)
+    page_size = request.args.get("pageSize", 5, type=int)
+    on_date = request.args.get("date")
+    date_from = request.args.get("dateFrom")
+    date_to = request.args.get("dateTo")
+    payload = list_backups_page(
+        paths,
+        page=page,
+        page_size=page_size,
+        on_date=on_date,
+        date_from=date_from,
+        date_to=date_to,
+    )
+    return jsonify({"status": "success", **payload})
 
 
 @backup_bp.route("", methods=["POST"])
@@ -24,7 +37,7 @@ def post_backup():
     return jsonify({
         "status": "success",
         "filename": created.split("\\")[-1].split("/")[-1],
-        "backups": list_backups(paths),
+        **list_backups_page(paths),
     })
 
 

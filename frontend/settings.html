@@ -66,15 +66,23 @@
 
             <section class="settings-card" id="backup-card">
                 <h2>Database backup</h2>
-                <p class="settings-field-hint">Automatic SQLite backups are created on save (at most every 30 minutes). The last 20 backups are kept per workspace.</p>
+                <p class="settings-field-hint">Automatic SQLite backups are created on save (at most every 30 minutes). The last 500 backups are kept per workspace.</p>
                 <div class="settings-inline-row">
                     <button type="button" id="btn-create-backup" class="btn btn-ghost settings-inline-btn">
                         <i class="icon-database"></i> Create backup now
                     </button>
                 </div>
+                <div class="backup-toolbar">
+                    <label class="backup-date-filter" for="backup-date-filter">
+                        <span>Filter by date</span>
+                        <input type="date" id="backup-date-filter" aria-label="Filter backups by date">
+                    </label>
+                    <button type="button" id="backup-date-clear" class="btn btn-ghost btn-xs">All dates</button>
+                </div>
                 <div id="backup-list" class="backup-list">
                     <p class="settings-field-hint">Loading backups…</p>
                 </div>
+                <nav id="backup-pagination" class="backup-pagination hidden" aria-label="Backup pages"></nav>
             </section>
 
             <section class="settings-card">

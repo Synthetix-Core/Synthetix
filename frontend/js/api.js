@@ -174,8 +174,20 @@ export async function applyTeamBundle(bundleId, selectedIds) {
     });
 }
 
-export async function fetchBackups() {
-    return request("/api/backup");
+export async function fetchBackups({ page = 1, pageSize = 5, date = "", dateFrom = "", dateTo = "" } = {}) {
+    const params = new URLSearchParams();
+    params.set("page", String(page));
+    params.set("pageSize", String(pageSize));
+    if (date) {
+        params.set("date", date);
+    }
+    if (dateFrom) {
+        params.set("dateFrom", dateFrom);
+    }
+    if (dateTo) {
+        params.set("dateTo", dateTo);
+    }
+    return request(`/api/backup?${params.toString()}`);
 }
 
 export async function createBackup() {

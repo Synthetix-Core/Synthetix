@@ -169,18 +169,112 @@ function formatBackupSize(bytes) {
     return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+const backupQuery = {
+    page: 1,
+    pageSize: 5,
+    date: "",
+};
+
+function buildPaginationItems(current, total) {
+    if (total <= 1) {
+        return [];
+    }
+    if (total <= 7) {
+        return Array.from({ length: total }, (_, index) => ({ type: "page", value: index + 1 }));
+    }
+    const items = [];
+    const pushPage = (value) => items.push({ type: "page", value });
+    const pushEllipsis = () => {
+        if (items[items.length - 1]?.type !== "ellipsis") {
+            items.push({ type: "ellipsis" });
+        }
+    };
+
+    pushPage(1);
+    if (current > 3) {
+        pushEllipsis();
+    }
+    const start = Math.max(2, current - 1);
+    const end = Math.min(total - 1, current + 1);
+    for (let page = start; page <= end; page += 1) {
+        pushPage(page);
+    }
+    if (current < total - 2) {
+        pushEllipsis();
+    }
+    if (total > 1) {
+        pushPage(total);
+    }
+    return items;
+}
+
+function renderBackupPagination(pagination) {
+    const container = document.getElementById("backup-pagination");
+    if (!container) {
+        return;
+    }
+    const page = Number(pagination?.page) || 1;
+    const totalPages = Number(pagination?.totalPages) || 0;
+    const total = Number(pagination?.total) || 0;
+
+    if (!total || totalPages <= 1) {
+        container.classList.add("hidden");
+        container.innerHTML = "";
+        return;
+    }
+
+    container.classList.remove("hidden");
+    const items = buildPaginationItems(page, totalPages);
+    container.innerHTML = `
+        <span class="backup-pagination-summary">${total} backup(s)</span>
+        <div class="backup-pagination-pages">
+            <button type="button" class="backup-page-btn" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""} aria-label="Previous page">‹</button>
+            ${items.map((item) => {
+                if (item.type === "ellipsis") {
+                    return '<span class="backup-page-ellipsis" aria-hidden="true">…</span>';
+                }
+                const active = item.value === page ? " is-active" : "";
+                return `<button type="button" class="backup-page-btn${active}" data-page="${item.value}" aria-label="Page ${item.value}" ${item.value === page ? 'aria-current="page"' : ""}>${item.value}</button>`;
+            }).join("")}
+            <button type="button" class="backup-page-btn" data-page="${page + 1}" ${page >= totalPages ? "disabled" : ""} aria-label="Next page">›</button>
+        </div>`;
+
+    container.querySelectorAll(".backup-page-btn[data-page]").forEach((button) => {
+        button.addEventListener("click", () => {
+            const nextPage = Number(button.dataset.page);
+            if (!Number.isFinite(nextPage) || nextPage < 1 || nextPage === backupQuery.page) {
+                return;
+            }
+            backupQuery.page = nextPage;
+            renderBackupList();
+        });
+    });
+}
+
 async function renderBackupList() {
     const container = document.getElementById("backup-list");
     if (!container) {
         return;
     }
     try {
-        const data = await fetchBackups();
+        const data = await fetchBackups({
+            page: backupQuery.page,
+            pageSize: backupQuery.pageSize,
+            date: backupQuery.date,
+        });
         const backups = data.backups || [];
+        const pagination = data.pagination || {};
+        backupQuery.page = pagination.page || backupQuery.page;
+
         if (!backups.length) {
-            container.innerHTML = '<p class="settings-field-hint">No backups yet. They are created automatically when you save.</p>';
+            const emptyMessage = backupQuery.date
+                ? "No backups for this date."
+                : "No backups yet. They are created automatically when you save.";
+            container.innerHTML = `<p class="settings-field-hint">${emptyMessage}</p>`;
+            renderBackupPagination(pagination);
             return;
         }
+
         container.innerHTML = backups.map((item) => {
             const date = new Date(item.createdAt).toLocaleString();
             const size = formatBackupSize(item.size);
@@ -195,17 +289,38 @@ async function renderBackupList() {
                     </a>
                 </div>`;
         }).join("");
+        renderBackupPagination(pagination);
     } catch (error) {
         container.innerHTML = `<p class="settings-field-hint">${error.message || "Could not load backups."}</p>`;
+        renderBackupPagination({ total: 0, totalPages: 0 });
     }
 }
 
 async function initBackupSettings() {
     const createBtn = document.getElementById("btn-create-backup");
+    const dateInput = document.getElementById("backup-date-filter");
+    const clearDateBtn = document.getElementById("backup-date-clear");
+
+    dateInput?.addEventListener("change", () => {
+        backupQuery.date = dateInput.value || "";
+        backupQuery.page = 1;
+        renderBackupList();
+    });
+
+    clearDateBtn?.addEventListener("click", () => {
+        backupQuery.date = "";
+        backupQuery.page = 1;
+        if (dateInput) {
+            dateInput.value = "";
+        }
+        renderBackupList();
+    });
+
     createBtn?.addEventListener("click", async () => {
         createBtn.disabled = true;
         try {
             await createBackup();
+            backupQuery.page = 1;
             await renderBackupList();
         } catch (error) {
             window.alert(error.message || "Backup failed.");
