@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 export const NODE_TYPES = {
     subproject: { label: "Test module", icon: "icon-folder", color: "#0d9488" },
     feature: { label: "Feature", icon: "icon-zap", color: "#0891b2" },
@@ -53,7 +55,12 @@ export function resolveNodeType(type) {
 }
 
 export function getNodeTypeMeta(type) {
-    return NODE_TYPES[resolveNodeType(type)] || NODE_TYPES.other;
+    const key = resolveNodeType(type);
+    const base = NODE_TYPES[key] || NODE_TYPES.other;
+    return {
+        ...base,
+        label: t(`nodes.${key}`, {}, base.label),
+    };
 }
 
 export function getFieldTypeColor(type) {

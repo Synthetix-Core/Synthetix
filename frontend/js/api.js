@@ -1,4 +1,5 @@
 import { getWorkspaceProfileHeaders } from "./profile-store.js";
+import { mapApiError, t } from "./i18n.js";
 
 const API_BASE = "/api/projects";
 
@@ -27,7 +28,7 @@ async function request(url, options = {}) {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-        throw new Error(data.message || `HTTP error ${response.status}`);
+        throw new Error(mapApiError(data, data.message || t("errors.http", { status: response.status })));
     }
 
     return data;
@@ -142,7 +143,7 @@ export async function downloadTeamBundle(scopes = null) {
 
     if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.message || `HTTP error ${response.status}`);
+        throw new Error(mapApiError(data, data.message || t("errors.http", { status: response.status })));
     }
 
     const blob = await response.blob();
@@ -161,7 +162,7 @@ export async function previewTeamBundle(file) {
     }));
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        throw new Error(data.message || `HTTP error ${response.status}`);
+        throw new Error(mapApiError(data, data.message || t("errors.http", { status: response.status })));
     }
     return data;
 }

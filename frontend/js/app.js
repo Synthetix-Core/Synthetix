@@ -85,6 +85,7 @@ import {
     applySidebarCollapsed,
     bindSidebarToggle,
     applyEditorPreferences,
+    ensureSidebarExpanded,
     getUserSettings,
 } from "./user-settings.js";
 import { formatSearchResult, searchScope } from "./scope-search.js";
@@ -113,12 +114,14 @@ import {
     createEmptyLayout,
     createFolderInLayout,
     deleteFolderFromLayout,
+    layoutHasFolders,
     normalizeScopeLayout,
     removeScopeFromLayout,
     renameFolderInLayout,
     renameScopeInLayout,
 } from "./scope-layout.js";
 import { bindScopeListInteractions, renderScopeListTree } from "./scope-list.js";
+import { applyI18nToDocument, initI18n, t } from "./i18n.js";
 
 const graph = new GraphManager("network");
 const store = new ProjectStore();
@@ -452,7 +455,7 @@ async function persistScopeRename() {
     const rawName = (ui.scopeNameInput?.value || "").trim();
     const normalized = normalizeProjectName(rawName);
     if (!normalized || !isValidProjectName(normalized)) {
-        toast("Invalid name: use letters, numbers, _ and - only.", "error");
+        toast(t("toast.invalidName"), "error");
         if (ui.scopeNameInput) {
             ui.scopeNameInput.value = currentProjectName;
         }
@@ -481,7 +484,7 @@ async function persistScopeRename() {
             ui.scopeNameInput.value = normalized;
         }
         await refreshProjectList(normalized);
-        toast(`Scope renamed to "${normalized}"`, "success");
+        toast(t("toast.scopeRenamed", { name: normalized }), "success");
     } catch (error) {
         if (ui.scopeNameInput) {
             ui.scopeNameInput.value = currentProjectName;
@@ -543,7 +546,7 @@ function bindScopeMetaEvents() {
         syncVerifiedLockUi();
         markDirty();
         await flushSave({ silent: true, refreshList: true });
-        toast(`Scope marked as ${scopeStatusLabel(status).toLowerCase()}.`, "success");
+        toast(t("toast.scopeStatusUpdated", { status: scopeStatusLabel(status).toLowerCase() }), "success");
     };
     ui.scopeStatusComplete?.addEventListener("click", () => setScopeStatus(SCOPE_STATUS.COMPLETE));
     ui.scopeStatusInProgress?.addEventListener("click", () => setScopeStatus(SCOPE_STATUS.IN_PROGRESS));
@@ -558,7 +561,7 @@ function bindScopeMetaEvents() {
         logScopeActivity("Complete scope unlocked for editing (this session).", { save: false });
         markDirty();
         scheduleSave();
-        toast("Complete scope unlocked for editing this session.", "success");
+        toast(t("toast.scopeUnlocked"), "success");
     });
     ui.btnVerifiedRelock?.addEventListener("click", () => {
         if (!currentProjectName) {
@@ -569,7 +572,7 @@ function bindScopeMetaEvents() {
         logScopeActivity("Complete scope re-locked.", { save: false });
         markDirty();
         scheduleSave();
-        toast("Complete scope re-locked.", "success");
+        toast(t("toast.scopeRelocked"), "success");
     });
 
     ui.changelogList?.addEventListener("click", async (event) => {
@@ -582,10 +585,10 @@ function bindScopeMetaEvents() {
             return;
         }
         const confirmed = await showConfirmDialog({
-            title: "Delete journal entry?",
-            message: "This entry will be removed from the scope journal.",
-            confirmLabel: "Delete",
-            cancelLabel: "Cancel",
+            title: t("dialog.journalDeleteTitle"),
+            message: t("dialog.journalDeleteMessage"),
+            confirmLabel: t("common.delete"),
+            cancelLabel: t("common.cancel"),
             danger: true,
             icon: "icon-trash-2",
         });
@@ -597,7 +600,7 @@ function bindScopeMetaEvents() {
             refreshChangelogUi();
             markDirty();
             scheduleSave();
-            toast("Journal entry deleted.", "success");
+            toast(t("toast.journalDeleted"), "success");
         }
     });
 
@@ -612,7 +615,7 @@ function bindScopeMetaEvents() {
             kind: "manual",
         });
         if (!entry) {
-            toast("Write a journal entry first.", "warning");
+            toast(t("toast.journalEmpty"), "warning");
             return;
         }
         if (ui.changelogInput) {
@@ -622,7 +625,7 @@ function bindScopeMetaEvents() {
         refreshDetailsIdleState();
         markDirty();
         scheduleSave();
-        toast("Journal entry added.", "success");
+        toast(t("toast.journalAdded"), "success");
     });
 }
 
@@ -640,7 +643,7 @@ function setSaveState(state) {
     }
     if (state === "error") {
         ui.currentProjectTitle.textContent = `${currentProjectName} *`;
-        setStatus("Save failed — use Save or Ctrl+S");
+        setStatus(t("status.saveFailed"));
         return;
     }
     if (state === "saved") {
@@ -775,10 +778,10 @@ async function saveProjectWithVerifiedUnlock(projectName, payload, options = {})
         }
 
         const unlock = await showConfirmDialog({
-            title: "Complete scope — unlock to save?",
-            message: "Your changes are kept in memory. Unlock this scope and save them now?",
-            confirmLabel: "Unlock and save",
-            cancelLabel: "Keep editing",
+            title: t("dialog.unlockSaveTitle"),
+            message: t("dialog.unlockSaveMessage"),
+            confirmLabel: t("dialog.unlockSaveConfirm"),
+            cancelLabel: t("dialog.unlockSaveCancel"),
             icon: "icon-lock",
         });
         if (!unlock) {
@@ -871,7 +874,7 @@ async function flushSave({ silent = true, refreshList = true, notify = false, op
             }
             if ((!silent || notify) && !opening) {
                 if (verifiedLock) {
-                    toast("Save cancelled — your changes are still in memory.", "warning", 5000);
+                    toast(t("toast.saveCancelled"), "warning", 5000);
                 } else {
                     toast(message, "error");
                 }
@@ -1032,7 +1035,7 @@ function performRedo() {
 
 function openSearchModal() {
     if (!currentProjectName) {
-        toast("Open a test scope first.", "warning");
+        toast(t("toast.openScopeFirst"), "warning");
         return;
     }
     const overlay = document.getElementById("search-overlay");
@@ -1133,30 +1136,30 @@ function getGraphSelectionSnapshot() {
 
 function copyGraphSelection() {
     if (!currentProjectName) {
-        toast("Open a test scope first.", "warning");
+        toast(t("toast.openScopeFirst"), "warning");
         return false;
     }
     const selection = getGraphSelectionSnapshot();
     if (!selection.nodes.length && !selection.groupId) {
-        toast("Select a group zone, steps, or a module to copy.", "warning");
+        toast(t("toast.selectToCopy"), "warning");
         return false;
     }
     flushPendingApply();
     persistCurrentGraph();
     graphClipboard = buildGraphClipboard(store, graph, selection);
     if (!graphClipboard) {
-        toast("Could not copy this selection.", "warning");
+        toast(t("toast.copyFailed"), "warning");
         return false;
     }
     saveGraphClipboard(graphClipboard);
     const count = graphClipboard.kind === "module" ? 1 : graphClipboard.nodes.length;
     const group = selection.groupId ? graph.getGroup(selection.groupId) : null;
-    const memberLabel = store.isOverview() ? "modules" : "steps";
+    const memberLabel = store.isOverview() ? t("common.modules") : t("common.steps");
     if (group) {
-        toast(`Copied group "${group.title}" (${count} ${memberLabel})`, "success");
+        toast(t("toast.copiedGroup", { title: group.title, count, members: memberLabel }), "success");
         setStatus(`Copied group "${group.title}" — Ctrl+V to paste elsewhere`);
     } else {
-        toast(`Copied ${count} item(s)`, "success");
+        toast(t("toast.copiedItems", { count }), "success");
         setStatus(`Copied ${count} item(s) — Ctrl+V to paste`);
     }
     return true;
@@ -1164,14 +1167,14 @@ function copyGraphSelection() {
 
 async function pasteGraphSelection() {
     if (!currentProjectName) {
-        toast("Open a test scope first.", "warning");
+        toast(t("toast.openScopeFirst"), "warning");
         return;
     }
     if (!graphClipboard) {
         graphClipboard = loadGraphClipboard();
     }
     if (!graphClipboard) {
-        toast("Nothing copied yet. Select items and press Ctrl+C.", "warning");
+        toast(t("toast.nothingCopied"), "warning");
         return;
     }
 
@@ -1182,7 +1185,7 @@ async function pasteGraphSelection() {
     try {
         const result = pasteGraphClipboard(store, graph, graphClipboard);
         if (!result.count) {
-            toast("Nothing to paste.", "warning");
+            toast(t("toast.nothingToPaste"), "warning");
             return;
         }
         loadCurrentView();
@@ -1207,9 +1210,9 @@ async function pasteGraphSelection() {
         scheduleSave();
         const pastedGroup = graph.selectedGroupId ? graph.getGroup(graph.selectedGroupId) : null;
         if (pastedGroup) {
-            toast(`Pasted group "${pastedGroup.title}" (${result.count} steps)`, "success");
+            toast(t("toast.pastedGroup", { title: pastedGroup.title, count: result.count }), "success");
         } else {
-            toast(`Pasted ${result.count} item(s)`, "success");
+            toast(t("toast.pastedItems", { count: result.count }), "success");
         }
     } catch (error) {
         toast(error.message, "error");
@@ -1218,7 +1221,7 @@ async function pasteGraphSelection() {
 
 async function duplicateSelection() {
     if (!currentProjectName) {
-        toast("Open a test scope first.", "warning");
+        toast(t("toast.openScopeFirst"), "warning");
         return;
     }
 
@@ -1228,12 +1231,12 @@ async function duplicateSelection() {
     const selection = getGraphSelectionSnapshot();
     if (store.isOverview()) {
         if (selection.nodes.length !== 1) {
-            toast("Select one test module to duplicate.", "warning");
+            toast(t("toast.selectOneModule"), "warning");
             return;
         }
         const node = graph.getNode(selection.nodes[0]);
         if (resolveNodeType(node?.type) !== "subproject" || !node?.slug) {
-            toast("Select a test module on the overview.", "warning");
+            toast(t("toast.selectModuleOverview"), "warning");
             return;
         }
 
@@ -1245,7 +1248,7 @@ async function duplicateSelection() {
             showNodeEditor(nodeId);
             markDirty();
             scheduleSave();
-            toast(`Module duplicated as "${slug}"`, "success");
+            toast(t("toast.moduleDuplicated", { slug }), "success");
         } catch (error) {
             toast(error.message, "error");
         }
@@ -1253,7 +1256,7 @@ async function duplicateSelection() {
     }
 
     if (selection.nodes.length === 0) {
-        toast("Select one or more steps to duplicate.", "warning");
+        toast(t("toast.selectStepsDuplicate"), "warning");
         return;
     }
 
@@ -1272,22 +1275,22 @@ async function duplicateSelection() {
     graph.network.selectNodes(nodes.map((node) => node.id));
     markDirty();
     scheduleSave();
-    toast(`Duplicated ${nodes.length} step(s)`, "success");
+    toast(t("toast.duplicatedSteps", { count: nodes.length }), "success");
 }
 
 async function duplicateCurrentScope() {
     if (!currentProjectName) {
-        toast("Open a test scope first.", "warning");
+        toast(t("toast.openScopeFirst"), "warning");
         return;
     }
 
     const name = await showPromptDialog({
-        title: "Duplicate test scope",
-        label: "New scope name",
+        title: t("dialog.duplicateScopeTitle"),
+        label: t("dialog.duplicateScopeLabel"),
         placeholder: `${currentProjectName}_copy`,
         defaultValue: `${currentProjectName}_copy`,
-        hint: "Creates a full copy with new step and module ids.",
-        confirmLabel: "Duplicate",
+        hint: t("dialog.duplicateScopeHint"),
+        confirmLabel: t("common.duplicate"),
         icon: "icon-copy",
     });
     if (!name?.trim()) {
@@ -1296,7 +1299,7 @@ async function duplicateCurrentScope() {
 
     const normalized = normalizeProjectName(name.trim());
     if (!isValidProjectName(normalized)) {
-        toast("Invalid name: use letters, numbers, _ and - only.", "error");
+        toast(t("toast.invalidName"), "error");
         return;
     }
 
@@ -1312,7 +1315,7 @@ async function duplicateCurrentScope() {
         await refreshProjectList(normalized);
         await openProject(normalized, { force: true, revive: true });
         logScopeActivity(`Scope duplicated from "${sourceName}".`);
-        toast(`Test scope duplicated as "${normalized}"`, "success");
+        toast(t("toast.scopeDuplicated", { name: normalized }), "success");
     } catch (error) {
         toast(error.message, "error");
     }
@@ -1492,7 +1495,7 @@ function getSelectedNodeIds() {
 async function createGroupFromSelection() {
     const nodeIds = getSelectedNodeIds();
     if (nodeIds.length < 2) {
-        toast("Select at least 2 steps to group.", "warning");
+        toast(t("toast.selectTwoToGroup"), "warning");
         return;
     }
     const defaultTitle = graph.plainLabel(graph.getNode(nodeIds[0])?.label) || "Group";
@@ -1511,14 +1514,14 @@ async function createGroupFromSelection() {
     if (group) {
         persistCurrentGraph();
         scheduleSave();
-        toast(`Group "${group.title}" created`, "success");
+        toast(t("toast.groupCreated", { title: group.title }), "success");
     }
 }
 
 function ungroupFromSelection() {
     const nodeIds = getSelectedNodeIds();
     if (!nodeIds.length) {
-        toast("Select steps inside a group to ungroup.", "warning");
+        toast(t("toast.selectGroupedSteps"), "warning");
         return;
     }
     pushHistoryBeforeChange();
@@ -1530,7 +1533,7 @@ function ungroupFromSelection() {
 
 function addOutputNode() {
     if (store.isOverview()) {
-        toast("Add exit nodes inside a module flow, not on the overview.", "warning");
+        toast(t("toast.exitInModuleOnly"), "warning");
         return;
     }
     pushHistoryBeforeChange();
@@ -1908,7 +1911,7 @@ async function persistScopeLayout(layout, scopeNames = null) {
     try {
         scopeLayout = await saveScopeLayout(scopeLayout);
     } catch (error) {
-        toast(error.message || "Could not save scope organization.", "error");
+        toast(error.message || t("toast.layoutSaveFailed"), "error");
     }
     return scopeLayout;
 }
@@ -1918,11 +1921,14 @@ function renderScopeListUi(projects, activeName = currentProjectName) {
         return;
     }
 
-    if (projects.length === 0) {
+    const hasFolders = layoutHasFolders(scopeLayout);
+
+    if (projects.length === 0 && !hasFolders) {
         ui.projectList.innerHTML = `
             <div class="empty-state">
                 <i class="icon-inbox"></i>
-                <p>No test scopes yet.</p>
+                <p>${t("sidebar.noScopesYet")}</p>
+                <p class="empty-state-hint">${t("sidebar.noScopesHint")}</p>
             </div>`;
         return;
     }
@@ -1946,10 +1952,10 @@ function renderScopeListUi(projects, activeName = currentProjectName) {
         },
         onRenameFolder: async (folderId, currentLabel) => {
             const nextLabel = await showPromptDialog({
-                title: "Rename folder",
-                label: "Folder name",
+                title: t("folder.renameTitle"),
+                label: t("folder.newLabel"),
                 defaultValue: currentLabel,
-                confirmLabel: "Save",
+                confirmLabel: t("common.save"),
             });
             if (!nextLabel?.trim()) {
                 return;
@@ -1959,10 +1965,10 @@ function renderScopeListUi(projects, activeName = currentProjectName) {
         },
         onDeleteFolder: async (folderId) => {
             const confirmed = await showConfirmDialog({
-                title: "Delete folder",
-                message: "Delete this folder? Scopes inside will move to the root list.",
-                confirmLabel: "Delete folder",
-                cancelLabel: "Cancel",
+                title: t("folder.deleteTitle"),
+                message: t("folder.deleteMessage"),
+                confirmLabel: t("folder.deleteConfirm"),
+                cancelLabel: t("common.cancel"),
                 danger: true,
                 icon: "icon-trash-2",
             });
@@ -1977,11 +1983,12 @@ function renderScopeListUi(projects, activeName = currentProjectName) {
 }
 
 async function createScopeFolder() {
+    ensureSidebarExpanded();
     const label = await showPromptDialog({
-        title: "New folder",
-        label: "Folder name",
-        defaultValue: "New folder",
-        confirmLabel: "Create",
+        title: t("folder.newTitle"),
+        label: t("folder.newLabel"),
+        defaultValue: t("folder.newDefault"),
+        confirmLabel: t("common.create"),
     });
     if (!label?.trim()) {
         return;
@@ -1989,6 +1996,7 @@ async function createScopeFolder() {
     const projects = await fetchProjects();
     await persistScopeLayout(createFolderInLayout(scopeLayout, label), projects.map((project) => project.name));
     renderScopeListUi(projects, currentProjectName);
+    toast(t("folder.created"), "success");
 }
 
 async function refreshProjectList(activeName = currentProjectName) {
@@ -2110,7 +2118,7 @@ async function createProjectFromModal(event) {
     const name = normalizeProjectName(rawName);
 
     if (!isValidProjectName(name)) {
-        toast("Invalid name: use letters, numbers, _ and - only.", "error");
+        toast(t("toast.invalidName"), "error");
         return;
     }
 
@@ -2122,19 +2130,19 @@ async function createProjectFromModal(event) {
         await persistScopeLayout(scopeLayout);
         currentProjectDescription = description;
         await openProject(name, { force: true, description, revive: true });
-        const templateLabel = templateKey === "empty"
+        const templateSuffix = templateKey === "empty"
             ? ""
-            : ` (${templateKey === "smoke" ? "smoke test" : "regression"} template)`;
-        logScopeActivity(`Scope created${templateLabel}.`);
-        toast(`Test scope "${name}" created${templateLabel}`, "success");
+            : t(`template.${templateKey}`);
+        logScopeActivity(`Scope created${templateSuffix}.`);
+        toast(t("toast.scopeCreated", { name, suffix: templateSuffix }), "success");
     } catch (error) {
-        toast(error.message || "Could not create test scope.", "error");
+        toast(error.message || t("toast.createScopeFailed"), "error");
     }
 }
 
 async function saveCurrentProject() {
     if (!currentProjectName) {
-        toast("Open or create a test scope first.", "warning");
+        toast(t("toast.openOrCreateScopeFirst"), "warning");
         return;
     }
 
@@ -2148,14 +2156,14 @@ async function saveCurrentProject() {
     const ok = await flushSave({ silent: false, notify: true, refreshList: true });
     if (ok) {
         markClean();
-        toast("Test scope saved", "success");
+        toast(t("toast.scopeSaved"), "success");
         setStatus("All changes saved");
     }
 }
 
 function toggleAddEdgeMode() {
     if (!currentProjectName) {
-        toast("Open a test scope first.", "warning");
+        toast(t("toast.openScopeFirst"), "warning");
         return;
     }
 
@@ -2222,11 +2230,11 @@ async function addSubProject() {
     }
 
     const name = await showPromptDialog({
-        title: "New test module",
-        label: "Module name",
-        placeholder: "Module name",
-        hint: "Each module is a separate test flow inside this scope.",
-        confirmLabel: "Create module",
+        title: t("dialog.newModuleTitle"),
+        label: t("dialog.newModuleLabel"),
+        placeholder: t("dialog.newModuleLabel"),
+        hint: t("dialog.newModuleHint"),
+        confirmLabel: t("dialog.newModuleConfirm"),
         icon: "icon-folder-plus",
     });
     if (!name?.trim()) {
@@ -2252,7 +2260,7 @@ async function addSubProject() {
 
         markDirty();
         scheduleSave();
-        toast(`Test module "${name.trim()}" created`, "success");
+        toast(t("toast.moduleCreated", { name: name.trim() }), "success");
     } catch (error) {
         toast(error.message, "error");
     }
@@ -2301,7 +2309,7 @@ function refreshModuleStepOrderEditor(nodeId = graph.selectedNodeId) {
             scheduleSave();
             refreshModuleStepOrderEditor(nodeId);
             refreshNodeReader(nodeId);
-            toast("Step order updated", "success");
+            toast(t("toast.stepOrderUpdated"), "success");
         },
         onOpenStep: async (stepId) => {
             if (store.isOverview() && slug) {
@@ -2385,7 +2393,7 @@ function refreshNodeReader(nodeId = graph.selectedNodeId) {
             markDirty();
             scheduleSave();
             refreshNodeReader(nodeId);
-            toast("Module order updated", "success");
+            toast(t("toast.moduleOrderUpdated"), "success");
         },
         onCopied: (message, type) => toast(message, type || "success"),
     });
@@ -2413,7 +2421,7 @@ function refreshNodeReader(nodeId = graph.selectedNodeId) {
 
 function openReadView() {
     if (!graph.selectedNodeId) {
-        toast("Select a test step first.", "warning");
+        toast(t("toast.selectStepFirst"), "warning");
         return;
     }
     showNodePanel();
@@ -2584,10 +2592,10 @@ async function deleteCurrentProject() {
     }
 
     const confirmed = await showConfirmDialog({
-        title: "Delete test scope",
-        message: `Permanently delete test scope "${currentProjectName}"? This cannot be undone.`,
-        confirmLabel: "Delete",
-        cancelLabel: "Cancel",
+        title: t("dialog.deleteScopeTitle"),
+        message: t("dialog.deleteScopeMessage", { name: currentProjectName }),
+        confirmLabel: t("common.delete"),
+        cancelLabel: t("common.cancel"),
         danger: true,
         icon: "icon-trash-2",
     });
@@ -2600,10 +2608,10 @@ async function deleteCurrentProject() {
     let editVerified = wantsVerifiedEditParam();
     if (deleteComplete && !editVerified) {
         const unlock = await showConfirmDialog({
-            title: "Complete scope",
-            message: `"${nameToDelete}" is complete and locked. Unlock and delete it?`,
-            confirmLabel: "Unlock and delete",
-            cancelLabel: "Cancel",
+            title: t("dialog.deleteScopeUnlockTitle"),
+            message: t("dialog.deleteScopeUnlockMessage", { name: nameToDelete }),
+            confirmLabel: t("dialog.deleteScopeUnlockConfirm"),
+            cancelLabel: t("common.cancel"),
             danger: true,
             icon: "icon-lock",
         });
@@ -2626,13 +2634,13 @@ async function deleteCurrentProject() {
         store.view = "overview";
         sessionStorage.removeItem("qa-active-project");
         sessionStorage.removeItem(`qa-view-${nameToDelete}`);
-        ui.currentProjectTitle.textContent = "None";
+        ui.currentProjectTitle.textContent = t("sidebar.none");
         graph.clear();
         markClean();
         setExportModalActiveScope("");
         await refreshProjectList();
         resetWorkspaceUi();
-        toast("Test scope deleted", "success");
+        toast(t("toast.scopeDeleted"), "success");
     } catch (error) {
         toast(error.message, "error");
     }
@@ -2687,9 +2695,12 @@ async function confirmDeleteSelection() {
             return;
         }
         const confirmed = await showConfirmDialog({
-            title: "Delete group link",
-            message: `Remove link from ${graph.endpointLabel(edge.from)} to ${graph.endpointLabel(edge.to)}?`,
-            confirmLabel: "Delete",
+            title: t("dialog.deleteGroupLinkTitle"),
+            message: t("dialog.deleteGroupLinkMessage", {
+                from: graph.endpointLabel(edge.from),
+                to: graph.endpointLabel(edge.to),
+            }),
+            confirmLabel: t("common.delete"),
             danger: true,
             icon: "icon-trash-2",
         });
@@ -2700,7 +2711,7 @@ async function confirmDeleteSelection() {
         graph.deleteSelection();
         markDirty();
         scheduleSave();
-        toast("Group link deleted", "success");
+        toast(t("toast.groupLinkDeleted"), "success");
         return;
     }
 
@@ -2716,14 +2727,15 @@ async function confirmDeleteSelection() {
         const count = context.modules.length;
         const names = context.labels.join(", ");
         const choice = await showDeleteChoiceDialog({
-            title: count === 1 ? "Delete test module" : `Delete ${count} test modules`,
+            title: count === 1
+                ? t("dialog.deleteModuleTitle")
+                : t("dialog.deleteModuleTitlePlural", { count }),
             message: count === 1
-                ? `You are about to delete "${names}". What do you want to remove?`
-                : `You are about to delete ${count} modules: ${names}. What do you want to remove?`,
-            hint: "Remove from overview keeps the module and its steps in the project. "
-                + "Delete module permanently removes the module and all its test steps.",
-            nodeLabel: count === 1 ? "Remove from overview" : "Remove from overview only",
-            moduleLabel: count === 1 ? "Delete module" : "Delete modules",
+                ? t("dialog.deleteModuleMessage", { names })
+                : t("dialog.deleteModuleMessagePlural", { count, names }),
+            hint: t("dialog.deleteModuleHint"),
+            nodeLabel: count === 1 ? t("dialog.deleteModuleOverview") : t("dialog.deleteModuleOverview"),
+            moduleLabel: count === 1 ? t("dialog.deleteModulePermanent") : t("dialog.deleteModulePermanent"),
         });
         if (choice === "cancel") {
             return;
@@ -2731,11 +2743,11 @@ async function confirmDeleteSelection() {
         deleteModuleData = choice === "module";
     } else if (context.kind === "edge") {
         const confirmed = await showConfirmDialog({
-            title: "Delete dependency",
+            title: t("dialog.deleteDependencyTitle"),
             message: context.count === 1
-                ? "Remove this dependency link?"
-                : `Remove ${context.count} dependency links?`,
-            confirmLabel: "Delete",
+                ? t("dialog.deleteDependencyMessage")
+                : t("dialog.deleteDependencyMessagePlural", { count: context.count }),
+            confirmLabel: t("common.delete"),
             danger: true,
             icon: "icon-trash-2",
         });
@@ -2744,9 +2756,9 @@ async function confirmDeleteSelection() {
         }
     } else if (context.kind === "output") {
         const confirmed = await showConfirmDialog({
-            title: "Delete exit point",
-            message: `Permanently delete exit point "${context.label}"?`,
-            confirmLabel: "Delete",
+            title: t("dialog.deleteExitTitle"),
+            message: t("dialog.deleteExitMessage", { label: context.label }),
+            confirmLabel: t("common.delete"),
             danger: true,
             icon: "icon-trash-2",
         });
@@ -2759,11 +2771,11 @@ async function confirmDeleteSelection() {
             ? `"${labels[0]}"`
             : `${count} test steps`;
         const confirmed = await showConfirmDialog({
-            title: count === 1 ? "Delete test step" : "Delete test steps",
+            title: count === 1 ? t("dialog.deleteStepTitle") : t("dialog.deleteStepTitlePlural"),
             message: count === 1
-                ? `Permanently delete test step ${preview}?`
-                : `Permanently delete ${preview}?`,
-            confirmLabel: "Delete",
+                ? t("dialog.deleteStepMessage", { preview })
+                : t("dialog.deleteStepMessagePlural", { preview }),
+            confirmLabel: t("common.delete"),
             danger: true,
             icon: "icon-trash-2",
         });
@@ -2831,24 +2843,27 @@ function bindEvents() {
     document.getElementById("btn-new-scope-folder")?.addEventListener("click", () => {
         createScopeFolder().catch((error) => toast(error.message, "error"));
     });
+    document.getElementById("btn-new-scope-folder-collapsed")?.addEventListener("click", () => {
+        createScopeFolder().catch((error) => toast(error.message, "error"));
+    });
     document.getElementById("btn-export").onclick = openExportDialog;
     document.getElementById("btn-duplicate-scope").onclick = duplicateCurrentScope;
     document.getElementById("btn-add-table-field")?.addEventListener("click", () => {
         if (!currentProjectName) {
-            toast("Open a test scope first.", "warning");
+            toast(t("toast.openScopeFirst"), "warning");
             return;
         }
         if (!formNodeId) {
-            toast("Select a test step first.", "warning");
+            toast(t("toast.selectStepFirst"), "warning");
             return;
         }
         if (ui.dataBoard?.classList.contains("hidden")) {
-            toast("Tables are available on test steps, not on modules or module exits.", "warning");
+            toast(t("toast.tablesOnStepsOnly"), "warning");
             return;
         }
         setPanelTab("edit");
         fieldEditor.addTableField();
-        toast("Table field added — paste Excel data with Ctrl+V.", "success");
+        toast(t("toast.tableFieldAdded"), "success");
     });
 
     bindExportModal({
@@ -2861,6 +2876,7 @@ function bindEvents() {
     bindBundleReview({
         onComplete: async (result) => {
             const first = result.applied?.[0];
+            ensureSidebarExpanded();
             await refreshProjectList(first || currentProjectName);
             if (first) {
                 await openProject(first, { force: true });
@@ -2874,6 +2890,10 @@ function bindEvents() {
                         : `Team bundle import applied (${count} item${count === 1 ? "" : "s"}).`;
                     logScopeActivity(label);
                 }
+            }
+            const count = result.applied?.length || 0;
+            if (count > 0 && !result.sourceProfile) {
+                toast(t("toast.bundleImported", { count }), "success", 6000);
             }
         },
         toast,
@@ -2892,7 +2912,7 @@ function bindEvents() {
 
     ui.btnAddNode.onclick = async () => {
         if (!currentProjectName || store.isOverview()) {
-            toast("Open a test module first to add steps.", "warning");
+            toast(t("toast.openModuleFirst"), "warning");
             return;
         }
         if (formNodeId) {
@@ -3090,7 +3110,26 @@ function bindEvents() {
     });
 }
 
+async function refreshLocalizedUi() {
+    applyI18nToDocument();
+    applySidebarCollapsed(getUserSettings().sidebarCollapsed);
+    initDependencyUi();
+    const projects = await fetchProjects();
+    renderScopeListUi(projects, currentProjectName);
+    syncWorkspaceProfileBadge();
+    const statusEl = document.getElementById("status-text");
+    if (statusEl && !currentProjectName) {
+        statusEl.textContent = t("status.ready");
+    }
+}
+
 async function bootstrap() {
+    await initI18n(getUserSettings().locale);
+    applyI18nToDocument();
+    window.addEventListener("localechange", () => {
+        refreshLocalizedUi().catch(() => {});
+    });
+
     initDependencyUi();
 
     graph.setCallbacks({
@@ -3194,7 +3233,7 @@ async function bootstrap() {
     try {
         const expectedVersion = document.querySelector('meta[name="app-version"]')?.content || "";
         if (expectedVersion && !FIELD_TYPES.table) {
-            toast("Editor update incomplete — hard refresh with Ctrl+Shift+R.", "error");
+            toast(t("toast.editorIncomplete"), "error");
         }
         await graph.init();
         const launch = getLaunchParams();

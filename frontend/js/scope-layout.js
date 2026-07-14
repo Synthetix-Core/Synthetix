@@ -8,6 +8,10 @@ export function newFolderId() {
     return `f_${crypto.randomUUID?.().slice(0, 10) || Date.now().toString(36)}`;
 }
 
+export function layoutHasFolders(layout) {
+    return (layout?.tree || []).some((node) => node?.type === "folder");
+}
+
 export function normalizeScopeLayout(layout, scopeNames) {
     const names = new Set(scopeNames);
     const seen = new Set();

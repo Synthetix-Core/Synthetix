@@ -3,13 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>User settings — DATA GAME</title>
+    <title data-i18n="settings.pageTitle">User settings — SYNTHETIX</title>
     <link rel="icon" href="assets/logo-icon.svg" type="image/svg+xml">
     <script>
         (function () {
             var t = localStorage.getItem("qa-graph-theme") || "teal";
             if (t === "light") t = "teal";
             document.documentElement.setAttribute("data-theme", t);
+            try {
+                var s = JSON.parse(localStorage.getItem("qa-user-settings") || "{}");
+                if (s.locale === "fr" || s.locale === "en") document.documentElement.lang = s.locale;
+            } catch (e) {}
         })();
     </script>
     <link rel="stylesheet" href="vendor/lucide/lucide.min.css">
@@ -17,7 +21,7 @@
 </head>
 <body class="settings-page-body">
     <header class="settings-page-topbar">
-        <a href="/" class="settings-back-link"><i class="icon-arrow-left"></i> Back to graph</a>
+        <a href="/" class="settings-back-link"><i class="icon-arrow-left"></i> <span data-i18n="settings.backToGraph">Back to graph</span></a>
         <div class="settings-page-brand">
             <img src="assets/logo-icon.svg" alt="" width="28" height="28">
             <span class="brand-title"><span class="brand-data">DATA</span> <span class="brand-game">GAME</span></span>
@@ -30,16 +34,25 @@
 
     <main class="settings-page-main">
         <header class="settings-page-header">
-            <h1><i class="icon-settings"></i> User settings</h1>
-            <p>Personal preferences stored locally in your browser.</p>
+            <h1><i class="icon-settings"></i> <span data-i18n="settings.title">User settings</span></h1>
+            <p data-i18n="settings.subtitle">Personal preferences stored locally in your browser.</p>
         </header>
 
         <form class="settings-page-form" id="settings-form">
+            <section class="settings-card" id="language-card">
+                <h2 data-i18n="language.title">Language</h2>
+                <p class="settings-field-hint" data-i18n="language.hint">Interface language. More languages will be added later.</p>
+                <label class="settings-field" for="settings-locale">
+                    <span data-i18n="language.title">Language</span>
+                    <select id="settings-locale"></select>
+                </label>
+            </section>
+
             <section class="settings-card" id="workspace-profile-card">
-                <h2>Workspace</h2>
-                <p class="settings-field-hint">Isolated SQLite database and attachments per QA or environment. Switching workspace reloads the app.</p>
+                <h2 data-i18n="settings.workspace">Workspace</h2>
+                <p class="settings-field-hint" data-i18n="settings.workspaceHint">Isolated SQLite database and attachments per QA or environment. Switching workspace reloads the app.</p>
                 <label class="settings-field" for="settings-workspace-profile">
-                    <span>Active workspace</span>
+                    <span data-i18n="settings.activeWorkspace">Active workspace</span>
                     <select id="settings-workspace-profile"></select>
                 </label>
                 <div class="settings-inline-row">
@@ -166,7 +179,7 @@
             </section>
         </form>
 
-        <p id="settings-toast" class="settings-toast hidden"><i class="icon-check-circle"></i> Settings saved</p>
+        <p id="settings-toast" class="settings-toast hidden"><i class="icon-check-circle"></i> <span data-i18n="settings.saved">Settings saved</span></p>
     </main>
 
     <script type="module" src="js/settings-page.js"></script>

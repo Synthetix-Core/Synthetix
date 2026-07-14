@@ -5,6 +5,7 @@ import {
     getActiveWorkspaceProfile,
     setActiveWorkspaceProfile,
 } from "./profile-store.js";
+import { applyI18nToDocument, getSupportedLocales, initI18n, setLocale, t } from "./i18n.js";
 import { bindThemeToggle, initTheme, renderThemePicker } from "./theme.js";
 import {
     bindUserSettingsForm,
@@ -331,12 +332,47 @@ async function initBackupSettings() {
     await renderBackupList();
 }
 
-initTheme();
-bindThemeToggle();
-renderThemePicker();
-initDependencySelect();
-initUserSettingsForm();
-bindUserSettingsForm();
-bindLayoutSettings();
-initWorkspaceProfileSettings();
-initBackupSettings();
+function initLanguageSettings() {
+    const select = document.getElementById("settings-locale");
+    if (!select) {
+        return;
+    }
+    select.innerHTML = getSupportedLocales().map((locale) => (
+        `<option value="${locale.code}">${locale.native}</option>`
+    )).join("");
+    select.value = getUserSettings().locale || "en";
+    select.addEventListener("change", async () => {
+        await setLocale(select.value);
+        saveUserSettings({ locale: select.value });
+        applyI18nToDocument();
+        initDependencySelect();
+        renderThemePicker();
+        document.title = t("settings.pageTitle");
+    });
+}
+
+async function bootstrapSettingsPage() {
+    await initI18n(getUserSettings().locale);
+    document.title = t("settings.pageTitle");
+    applyI18nToDocument();
+    initLanguageSettings();
+    initTheme();
+    bindThemeToggle();
+    renderThemePicker();
+    initDependencySelect();
+    initUserSettingsForm();
+    bindUserSettingsForm();
+    bindLayoutSettings();
+    initWorkspaceProfileSettings();
+    initBackupSettings();
+    window.addEventListener("localechange", () => {
+        applyI18nToDocument();
+        initDependencySelect();
+        renderThemePicker();
+        document.title = t("settings.pageTitle");
+    });
+}
+
+bootstrapSettingsPage().catch((error) => {
+    console.error(error);
+});

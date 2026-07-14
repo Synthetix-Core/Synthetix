@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 export const RUN_STATUSES = {
     not_run: { label: "Not run", icon: "icon-circle", color: "#64748b", badge: "" },
     pass: { label: "Pass", icon: "icon-check-circle", color: "#16a34a", badge: "✓" },
@@ -10,14 +12,22 @@ export function resolveRunStatus(status) {
 }
 
 export function getRunStatusMeta(status) {
-    return RUN_STATUSES[resolveRunStatus(status)];
+    const key = resolveRunStatus(status);
+    const base = RUN_STATUSES[key];
+    return {
+        ...base,
+        label: t(`runStatus.${key}`, {}, base.label),
+    };
 }
 
 export function buildRunStatusPillsHtml(active = "not_run") {
-    return Object.entries(RUN_STATUSES).map(([key, meta]) => `
+    return Object.keys(RUN_STATUSES).map((key) => {
+        const meta = getRunStatusMeta(key);
+        return `
         <button type="button" data-run-status="${key}" class="${key === active ? "active" : ""}" title="${meta.label}">
-            <i class="${meta.icon}"></i>
+            <i class="${RUN_STATUSES[key].icon}"></i>
             <span>${meta.label}</span>
         </button>
-    `).join("");
+    `;
+    }).join("");
 }

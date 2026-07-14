@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 const STORAGE_KEY = "qa-user-settings";
 
 const DEFAULTS = {
@@ -5,6 +7,7 @@ const DEFAULTS = {
     autoSave: true,
     confirmBeforeLeave: true,
     sidebarCollapsed: false,
+    locale: "en",
     defaultDependency: "required",
     nodeEditorMode: "sidebar",
     defaultPanelTab: "read",
@@ -51,9 +54,10 @@ export function applySidebarCollapsed(collapsed) {
     }
     const toggle = document.getElementById("btn-sidebar-toggle");
     if (toggle) {
-        toggle.title = collapsed ? "Expand sidebar" : "Collapse sidebar";
-        toggle.setAttribute("aria-label", toggle.title);
-        toggle.dataset.tooltip = toggle.title;
+        const label = collapsed ? t("sidebar.expandSidebar") : t("sidebar.collapseSidebar");
+        toggle.title = label;
+        toggle.setAttribute("aria-label", label);
+        toggle.dataset.tooltip = label;
     }
 }
 
@@ -189,6 +193,13 @@ export function bindSidebarToggle() {
     });
 
     document.getElementById("btn-sidebar-scopes")?.addEventListener("click", expandSidebar);
+}
+
+export function ensureSidebarExpanded() {
+    if (getUserSettings().sidebarCollapsed) {
+        saveUserSettings({ sidebarCollapsed: false });
+        applySidebarCollapsed(false);
+    }
 }
 
 function toastSettingsSaved() {
