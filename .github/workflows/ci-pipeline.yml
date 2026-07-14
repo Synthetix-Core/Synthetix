@@ -11,12 +11,12 @@ on:
       - develop
     tags: ["v*"]
 
-
 jobs:
-    tests:
-        uses: "./.github/workflows/tests.yml"
-        secrets: inherit
-    sonar:
-        needs: tests
-        uses: "./.github/workflows/sonar.yml"
-        secrets: inherit
+  tests:
+    uses: "./.github/workflows/tests.yml"
+    secrets: inherit
+    
+  sonar:
+    needs: tests
+    uses: "./.github/workflows/sonar.yml"
+    secrets: inherit
