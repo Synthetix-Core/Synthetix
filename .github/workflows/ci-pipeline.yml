@@ -20,3 +20,9 @@ jobs:
     needs: tests
     uses: "./.github/workflows/sonar.yml"
     secrets: inherit
+
+  build-docker:
+    needs: sonar
+    if: needs.sonar.result == 'success'
+    uses: "./.github/workflows/docker.yml"
+    secrets: inherit
