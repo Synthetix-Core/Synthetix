@@ -13,6 +13,7 @@
   <img src="https://img.shields.io/badge/flask-3.0-000000?style=for-the-badge&logo=flask&logoColor=white" alt="Flask">
   <img src="https://img.shields.io/badge/storage-SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite">
   <img src="https://img.shields.io/badge/frontend-vanilla_JS-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript">
+  <a href="https://hub.docker.com/r/akaax/synthetix"><img src="https://img.shields.io/badge/docker-akaax%2Fsynthetix-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Hub"></a>
 </p>
 
 ---
@@ -182,6 +183,19 @@ python app.py
 Open **[http://127.0.0.1:5000](http://127.0.0.1:5000)**
 
 On first launch, any legacy JSON files in `data/projects/` are **automatically imported** into SQLite.
+
+### Presentation site
+
+A standalone marketing / demo site lives in **`presentation-site/`** (features, setup Git & Docker, Docker Hub guide). Open `presentation-site/index.html` or run `python -m http.server 8080` inside that folder.
+
+### Docker (quick start)
+
+```powershell
+docker pull akaax/synthetix:latest
+docker compose up -d
+```
+
+Or see **[DOCKERHUB.md](DOCKERHUB.md)** for full usage, environment variables, and volume backup.
 
 ### First workflow (5 minutes)
 

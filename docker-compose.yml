@@ -1,0 +1,16 @@
+services:
+  synthetix:
+    image: akaax/synthetix:latest
+    container_name: synthetix
+    ports:
+      - "5000:5000"
+    volumes:
+      - synthetix-data:/app/data
+    environment:
+      QA_GRAPH_HOST: "0.0.0.0"
+      QA_GRAPH_DEBUG: "false"
+      QA_GRAPH_PROFILE: "default"
+    restart: unless-stopped
+
+volumes:
+  synthetix-data:
