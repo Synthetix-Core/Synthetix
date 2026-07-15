@@ -596,8 +596,10 @@ def image_pixel_size(path: str) -> tuple[int, int] | None:
 
 
 def cell_size_pixels(col_width_chars: float, row_height_points: float) -> tuple[int, int]:
-    width_px = max(1, int(7 * col_width_chars + 5))
-    height_px = max(1, int(row_height_points * 96 / 72))
+    # Excel pixel conversion varies by font/DPI; stay slightly under the common formula
+    # so floating images do not overflow the cell border.
+    width_px = max(1, int(7 * col_width_chars + 5) - 4)
+    height_px = max(1, int(row_height_points * 96 / 72) - 2)
     return width_px, height_px
 
 
@@ -605,27 +607,32 @@ def image_fit_options(
     image_path: str,
     col_width_chars: float,
     row_height_points: float,
-    margin_px: int = 4,
+    margin_px: int = 10,
 ) -> dict:
+    """Scale an image to stay fully inside the target cell (with padding)."""
     size = image_pixel_size(image_path)
     cell_w, cell_h = cell_size_pixels(col_width_chars, row_height_points)
-    avail_w = max(1, cell_w - margin_px)
-    avail_h = max(1, cell_h - margin_px)
+    pad = max(2, margin_px)
+    avail_w = max(1, cell_w - pad * 2)
+    avail_h = max(1, cell_h - pad * 2)
 
     if not size:
         return {
-            "x_offset": margin_px // 2,
-            "y_offset": margin_px // 2,
+            "x_offset": pad,
+            "y_offset": pad,
             "object_position": 1,
         }
 
-    img_w, img_h = size
-    scale = min(avail_w / img_w, avail_h / img_h)
+    img_w, img_h = max(1, size[0]), max(1, size[1])
+    # Extra shrink: Excel's rendered cell size is often a few px smaller than the formula.
+    scale = min(avail_w / img_w, avail_h / img_h) * 0.94
+    display_w = img_w * scale
+    display_h = img_h * scale
     return {
         "x_scale": scale,
         "y_scale": scale,
-        "x_offset": margin_px // 2,
-        "y_offset": margin_px // 2,
+        "x_offset": max(pad, int((cell_w - display_w) / 2)),
+        "y_offset": max(pad, int((cell_h - display_h) / 2)),
         "object_position": 1,
     }
 
