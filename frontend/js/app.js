@@ -2741,8 +2741,8 @@ async function confirmDeleteSelection() {
                 ? t("dialog.deleteModuleMessage", { names })
                 : t("dialog.deleteModuleMessagePlural", { count, names }),
             hint: t("dialog.deleteModuleHint"),
-            nodeLabel: count === 1 ? t("dialog.deleteModuleOverview") : t("dialog.deleteModuleOverview"),
-            moduleLabel: count === 1 ? t("dialog.deleteModulePermanent") : t("dialog.deleteModulePermanent"),
+            nodeLabel: t("dialog.deleteModuleOverview"),
+            moduleLabel: t("dialog.deleteModulePermanent"),
         });
         if (choice === "cancel") {
             return;

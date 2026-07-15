@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
 @pytest.fixture(scope="session")
 def temp_data_dir():
     """Isolated data root for tests (DB, profiles, attachments)."""
-    with tempfile.TemporaryDirectory(prefix="data_game_test_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="data_game_test_", ignore_cleanup_errors=True) as tmp:
         tmp_path = Path(tmp)
         (tmp_path / "attachments").mkdir(parents=True, exist_ok=True)
         (tmp_path / "projects").mkdir(parents=True, exist_ok=True)

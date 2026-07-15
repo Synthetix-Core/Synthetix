@@ -32,16 +32,25 @@ function detectBrowserLocale() {
 }
 
 async function fetchLocale(code) {
-    const response = await fetch(`/locales/${code}.json`, { cache: "no-cache" });
+    if (!Object.prototype.hasOwnProperty.call(LOCALE_META, code)) {
+        throw new Error(`Unsupported locale: ${code}`);
+    }
+    const safeCode = encodeURIComponent(code);
+    const response = await fetch(`/locales/${safeCode}.json`, { cache: "no-cache" });
     if (!response.ok) {
         throw new Error(`Locale not found: ${code}`);
     }
     return response.json();
 }
 
+const UNSAFE_MERGE_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+
 function deepMerge(base, override) {
     const out = { ...base };
     Object.entries(override || {}).forEach(([key, value]) => {
+        if (UNSAFE_MERGE_KEYS.has(key)) {
+            return;
+        }
         if (
             value
             && typeof value === "object"

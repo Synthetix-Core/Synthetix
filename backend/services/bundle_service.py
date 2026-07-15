@@ -20,6 +20,8 @@ from backend.services.scope_layout_service import ScopeLayoutService, merge_bund
 BUNDLE_FORMAT = "data-game-bundle"
 BUNDLE_VERSION = "1.2"
 _SYNTH_EDGE_PREFIX = "xmod:"
+_BUNDLE_ID_RE = re.compile(r"^[a-f0-9]{32}$")
+_SAFE_RELATIVE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 META_KEYS = ("description", "release", "ciPipelineUrl", "changelog")
 NODE_KEYS = (
@@ -36,6 +38,51 @@ _VALID_DEPENDENCIES = frozenset({
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
+
+def _is_safe_bundle_id(bundle_id: str) -> bool:
+    return bool(bundle_id and _BUNDLE_ID_RE.fullmatch(bundle_id))
+
+
+def _safe_entry_name(name: str) -> str | None:
+    """Return a basename-only name if it cannot escape its parent directory."""
+    if not isinstance(name, str) or not name:
+        return None
+    normalized = name.replace("\\", "/").strip("/")
+    if not normalized or "/" in normalized or normalized in {".", ".."}:
+        return None
+    base = os.path.basename(normalized)
+    if base != normalized or not _SAFE_RELATIVE_RE.fullmatch(base):
+        return None
+    return base
+
+
+def _resolve_under(parent: str, *parts: str) -> str:
+    """Join path parts and ensure the result stays under parent (Zip Slip safe)."""
+    parent_real = os.path.realpath(parent)
+    candidate = os.path.realpath(os.path.join(parent_real, *parts))
+    if candidate != parent_real and not candidate.startswith(parent_real + os.sep):
+        raise ValueError("Unsafe path in team bundle.")
+    return candidate
+
+
+def _safe_extract_zip(archive: zipfile.ZipFile, dest_dir: str) -> None:
+    """Extract a ZIP while rejecting path traversal (Zip Slip)."""
+    dest_root = os.path.realpath(dest_dir)
+    for info in archive.infolist():
+        member = info.filename.replace("\\", "/")
+        parts = [part for part in member.split("/") if part and part != "."]
+        if any(part == ".." for part in parts):
+            raise ValueError(f"Unsafe path in team bundle: {info.filename}")
+        if not parts:
+            continue
+        if member.endswith("/"):
+            target_dir = _resolve_under(dest_root, *parts)
+            os.makedirs(target_dir, exist_ok=True)
+            continue
+        target_path = _resolve_under(dest_root, *parts)
+        os.makedirs(os.path.dirname(target_path), exist_ok=True)
+        with archive.open(info) as source, open(target_path, "wb") as target:
+            shutil.copyfileobj(source, target)
 
 def _stable(obj: Any) -> str:
     return json.dumps(obj, sort_keys=True, ensure_ascii=False, default=str)
@@ -379,15 +426,20 @@ class BundleImportService:
     def _stage_zip(self, zip_bytes: bytes) -> str:
         os.makedirs(self._staging_dir, exist_ok=True)
         bundle_id = uuid.uuid4().hex
-        root = os.path.join(self._staging_dir, bundle_id)
+        root = _resolve_under(self._staging_dir, bundle_id)
         os.makedirs(root, exist_ok=True)
         with zipfile.ZipFile(io.BytesIO(zip_bytes)) as archive:
-            archive.extractall(root)
+            _safe_extract_zip(archive, root)
         return bundle_id
 
+    def _bundle_root(self, bundle_id: str) -> str:
+        if not _is_safe_bundle_id(bundle_id):
+            raise ValueError("Invalid team bundle session id.")
+        return _resolve_under(self._staging_dir, bundle_id)
+
     def _load_bundle(self, bundle_id: str) -> dict:
-        root = os.path.join(self._staging_dir, bundle_id)
-        manifest_path = os.path.join(root, "manifest.json")
+        root = self._bundle_root(bundle_id)
+        manifest_path = _resolve_under(root, "manifest.json")
         if not os.path.isfile(manifest_path):
             raise ValueError("Invalid team bundle: manifest.json is missing.")
 
@@ -397,23 +449,29 @@ class BundleImportService:
         if manifest.get("format") != BUNDLE_FORMAT:
             raise ValueError("Unsupported bundle format.")
 
-        scopes_dir = os.path.join(root, "scopes")
+        scopes_dir = _resolve_under(root, "scopes")
         incoming: dict[str, dict] = {}
-        for filename in os.listdir(scopes_dir):
-            if not filename.endswith(".json"):
-                continue
-            scope_name = filename[:-5]
-            with open(os.path.join(scopes_dir, filename), encoding="utf-8") as handle:
-                incoming[scope_name] = sanitize_scope_payload(normalize_project(json.load(handle)))
+        if os.path.isdir(scopes_dir):
+            for filename in os.listdir(scopes_dir):
+                safe_name = _safe_entry_name(filename)
+                if not safe_name or not safe_name.endswith(".json"):
+                    continue
+                scope_name = safe_name[:-5]
+                scope_path = _resolve_under(scopes_dir, safe_name)
+                with open(scope_path, encoding="utf-8") as handle:
+                    incoming[scope_name] = sanitize_scope_payload(normalize_project(json.load(handle)))
 
         attachments_dir = os.path.join(root, "attachments")
         bundled_attachments: dict[str, str] = {}
         if os.path.isdir(attachments_dir):
             for filename in os.listdir(attachments_dir):
-                bundled_attachments[filename] = os.path.join(attachments_dir, filename)
+                safe_name = _safe_entry_name(filename)
+                if not safe_name:
+                    continue
+                bundled_attachments[safe_name] = _resolve_under(attachments_dir, safe_name)
 
         scope_layout = None
-        layout_path = os.path.join(root, "scope-layout.json")
+        layout_path = _resolve_under(root, "scope-layout.json")
         if os.path.isfile(layout_path):
             try:
                 with open(layout_path, encoding="utf-8") as handle:
@@ -550,7 +608,7 @@ class BundleImportService:
         }
 
     def apply_bundle(self, bundle_id: str, selected_ids: list[str]) -> dict:
-        root = os.path.join(self._staging_dir, bundle_id)
+        root = self._bundle_root(bundle_id)
         if not os.path.isdir(root):
             raise ValueError("Import session expired. Upload the bundle again.")
 
@@ -592,14 +650,19 @@ class BundleImportService:
     def _install_attachments(self, bundle: dict, payload: dict) -> dict[str, str]:
         needed = collect_attachment_filenames(payload)
         url_map: dict[str, str] = {}
+        attachments_root = get_profile_paths().attachments_dir
+        os.makedirs(attachments_root, exist_ok=True)
         for filename in needed:
-            src = bundle["attachments"].get(filename)
+            safe_name = _safe_entry_name(filename)
+            if not safe_name:
+                continue
+            src = bundle["attachments"].get(safe_name)
             if not src or not os.path.isfile(src):
                 continue
-            dest = os.path.join(get_profile_paths().attachments_dir, filename)
+            dest = _resolve_under(attachments_root, safe_name)
             if not os.path.isfile(dest):
                 shutil.copy2(src, dest)
-            url_map[filename] = f"/api/attachments/{filename}"
+            url_map[safe_name] = f"/api/attachments/{safe_name}"
         return url_map
 
     def _scope_has_selection(self, scope_name: str, selected: set[str]) -> bool:

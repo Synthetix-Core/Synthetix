@@ -1,0 +1,13 @@
+[run]
+source = backend
+branch = true
+omit =
+    */tests/*
+    */site-packages/*
+    presentation-site/*
+    frontend/*
+    scripts/*
+
+[report]
+show_missing = true
+skip_covered = false
