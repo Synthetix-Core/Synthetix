@@ -334,12 +334,17 @@ class BundleExportService:
                     archive.write(path, f"attachments/{filename}")
 
             layout_service = ScopeLayoutService(get_profile_paths())
-            scope_layout = layout_service.load_layout(exported_scopes)
+            # Always include sidebar folders + order for the exported scopes
+            # (empty folders are kept so teammates get the same organization).
+            full_names = [row["name"] for row in self.projects.list_projects()]
+            full_layout = layout_service.load_layout(full_names)
+            scope_layout = normalize_layout(full_layout, exported_scopes)
             archive.writestr(
                 "scope-layout.json",
                 json.dumps(scope_layout, ensure_ascii=False, indent=2).encode("utf-8"),
             )
 
+            folder_count = sum(1 for node in scope_layout.get("tree") or [] if node.get("type") == "folder")
             manifest = {
                 "format": BUNDLE_FORMAT,
                 "version": BUNDLE_VERSION,
@@ -347,6 +352,7 @@ class BundleExportService:
                 "scopes": exported_scopes,
                 "attachments": sorted(all_attachments),
                 "scopeLayout": True,
+                "folderCount": folder_count,
             }
             archive.writestr(
                 "manifest.json",

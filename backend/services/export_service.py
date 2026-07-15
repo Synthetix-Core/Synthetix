@@ -245,10 +245,14 @@ class ExportService:
         size = image_pixel_size(image_path)
         if not size:
             return IMAGE_ROW_HEIGHT_MIN
-        img_w, img_h = size
-        cell_w_px = max(1, int(7 * IMAGE_COL_WIDTH + 5))
-        scale = cell_w_px / img_w
-        display_h_px = img_h * scale + 12
+        img_w, img_h = max(1, size[0]), max(1, size[1])
+        # Match image_fit_options: conservative width + side padding so the row
+        # is tall enough for the scaled image without overflowing the border.
+        cell_w_px = max(1, int(7 * IMAGE_COL_WIDTH + 5) - 4)
+        pad = 10
+        avail_w = max(1, cell_w_px - pad * 2)
+        scale = (avail_w / img_w) * 0.94
+        display_h_px = img_h * scale + pad * 2
         height_pt = display_h_px * 72 / 96
         return min(max(height_pt, IMAGE_ROW_HEIGHT_MIN), IMAGE_ROW_HEIGHT_MAX)
 
@@ -810,5 +814,5 @@ class ExportService:
         if image_path:
             row_height = self._image_row_height(image_path)
             worksheet.set_row(row, row_height)
-            image_options = image_fit_options(image_path, IMAGE_COL_WIDTH, row_height, margin_px=6)
+            image_options = image_fit_options(image_path, IMAGE_COL_WIDTH, row_height, margin_px=10)
             worksheet.insert_image(row, DATA_START_COL + VALUE_COL, image_path, image_options)
