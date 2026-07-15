@@ -7,7 +7,16 @@ import pytest
 pytestmark = pytest.mark.api
 
 
-def test_backup_list_create_and_download(client, temp_data_dir):
+def test_backup_list_create_and_download(client, sample_regression_scope):
+    seed = client.post(
+        "/api/projects/backup_api_seed?revive=1",
+        json={
+            **sample_regression_scope,
+            "meta": {**sample_regression_scope["meta"], "name": "backup_api_seed"},
+        },
+    )
+    assert seed.status_code == 200
+
     listed = client.get("/api/backup?page=1&pageSize=5")
     assert listed.status_code == 200
     assert listed.get_json()["status"] == "success"
