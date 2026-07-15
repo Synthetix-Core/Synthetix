@@ -35,3 +35,12 @@ def test_backup_routes_list_create_download(client, temp_data_dir, sample_regres
 
     missing = client.get("/api/backup/download/not_a_backup.db")
     assert missing.status_code == 404
+
+
+def test_backup_create_fails_when_database_missing(client, monkeypatch):
+    import backend.routes.backup as backup_routes
+
+    monkeypatch.setattr(backup_routes, "create_backup", lambda paths, force=True: None)
+    response = client.post("/api/backup")
+    assert response.status_code == 400
+    assert response.get_json()["status"] == "error"

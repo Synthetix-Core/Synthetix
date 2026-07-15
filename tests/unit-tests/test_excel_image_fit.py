@@ -67,6 +67,14 @@ def test_image_fit_options_without_size(tmp_path: Path):
     assert "x_scale" not in opts
 
 
+def test_image_pixel_size_jpeg(tmp_path: Path):
+    # Minimal JPEG with SOF0 (baseline) containing 20x10 dimensions.
+    sof = b"\xff\xc0\x00\x11\x08" + struct.pack(">HH", 10, 20) + b"\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01"
+    path = tmp_path / "shot.jpg"
+    path.write_bytes(b"\xff\xd8" + sof + b"\xff\xd9")
+    assert image_pixel_size(str(path)) == (20, 10)
+
+
 def test_export_image_row_height(tmp_path: Path):
     from backend.services.export_service import IMAGE_ROW_HEIGHT_MIN, IMAGE_ROW_HEIGHT_MAX, ExportService
 
@@ -78,3 +86,7 @@ def test_export_image_row_height(tmp_path: Path):
     _write_png(path, 40, 900)
     height = service._image_row_height(str(path))
     assert IMAGE_ROW_HEIGHT_MIN <= height <= IMAGE_ROW_HEIGHT_MAX
+
+
+def test_cell_size_pixels_handles_tiny_values():
+    assert cell_size_pixels(0, 0) == (1, 1)

@@ -74,10 +74,36 @@ def test_prune_old_backups(tmp_path: Path, monkeypatch):
     assert len(remaining) == 1
 
 
-def test_create_backup_interval_skips_without_force(tmp_path: Path):
+def test_parse_filter_date_and_range_edges(tmp_path: Path):
+    from backend.services.backup_service import _filter_backups_by_date, _parse_filter_date
+
+    assert _parse_filter_date("") is None
+    assert _parse_filter_date("not-a-date") is None
+    assert _parse_filter_date("2026-07-15T12:00:00Z") is not None
+
+    items = [
+        {"createdAt": "2026-07-10T10:00:00+00:00", "filename": "a"},
+        {"createdAt": "2026-07-12T10:00:00+00:00", "filename": "b"},
+        {"createdAt": "bad", "filename": "c"},
+    ]
+    filtered = _filter_backups_by_date(items, date_from="2026-07-11", date_to="2026-07-12")
+    assert [item["filename"] for item in filtered] == ["b"]
+
     paths = _paths(tmp_path)
-    assert create_backup(paths, force=True)
-    assert create_backup(paths, force=False) is None
+    page = list_backups_page(paths, page=99, page_size=5)
+    assert page["pagination"]["page"] == 1
+
+
+def test_create_backup_integrity_failure(tmp_path: Path, monkeypatch):
+    from backend.services import backup_service as module
+
+    paths = _paths(tmp_path)
+
+    def _boom(*_args, **_kwargs):
+        raise sqlite3.Error("corrupt")
+
+    monkeypatch.setattr(module.sqlite3, "connect", _boom)
+    assert create_backup(paths, force=True) is None
 
 
 def test_list_backups_page_filters_and_paginates(tmp_path: Path):

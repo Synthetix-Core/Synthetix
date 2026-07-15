@@ -27,8 +27,12 @@ def test_safe_entry_name_rejects_traversal():
     assert _safe_entry_name("../etc/passwd") is None
     assert _safe_entry_name("scopes/a.json") is None
     assert _safe_entry_name("..") is None
+    assert _safe_entry_name("") is None
+    assert _safe_entry_name(None) is None  # type: ignore[arg-type]
+    assert _safe_entry_name("bad name.png") is None
     assert _safe_entry_name("good_scope.json") == "good_scope.json"
     assert _safe_entry_name("img-1.png") == "img-1.png"
+    assert _safe_entry_name("./trick") is None
 
 
 def test_is_safe_bundle_id():
@@ -59,6 +63,14 @@ def test_safe_extract_rejects_zip_slip(tmp_path: Path):
         with pytest.raises(ValueError, match="Unsafe path"):
             _safe_extract_zip(archive, str(dest))
     assert not (tmp_path / "evil.txt").exists()
+
+    buffer2 = io.BytesIO()
+    with zipfile.ZipFile(buffer2, "w") as archive:
+        archive.writestr("scopes/../../escape.txt", "nope")
+    buffer2.seek(0)
+    with zipfile.ZipFile(buffer2) as archive:
+        with pytest.raises(ValueError, match="Unsafe path"):
+            _safe_extract_zip(archive, str(dest))
 
 
 def test_safe_extract_allows_nested_members(tmp_path: Path):
