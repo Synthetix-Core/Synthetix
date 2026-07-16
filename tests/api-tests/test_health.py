@@ -10,7 +10,7 @@ pytestmark = pytest.mark.api
 def test_index_html(client):
     response = client.get("/")
     assert response.status_code == 200
-    assert b"DATA GAME" in response.data
+    assert b"Synthetix Platform" in response.data or b"Synthetix" in response.data
 
 
 def test_settings_page(client):

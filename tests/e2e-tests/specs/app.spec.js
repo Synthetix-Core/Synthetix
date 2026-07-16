@@ -3,7 +3,7 @@ const { test, expect } = require("@playwright/test");
 test.describe("App shell", () => {
     test("loads home page with sidebar and graph area", async ({ page }) => {
         await page.goto("/");
-        await expect(page).toHaveTitle(/DATA GAME/);
+        await expect(page).toHaveTitle(/Synthetix Platform/);
         await expect(page.locator("#sidebar")).toBeVisible();
         await expect(page.locator("#graph-container")).toBeVisible();
         await expect(page.locator("#btn-new-project")).toBeVisible();

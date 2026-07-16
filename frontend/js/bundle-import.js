@@ -110,13 +110,21 @@ function renderReview(preview) {
         return;
     }
 
-    const { summary, scopeCount, attachmentCount } = preview;
+    const { summary, scopeCount, attachmentCount, folderCount = 0, sourceProfile } = preview;
+    const folderSummary = folderCount > 0
+        ? `<span><strong>${folderCount}</strong> folder(s)</span>`
+        : "";
+    const mergeHint = sourceProfile
+        ? `<p class="bundle-review-hint">Sidebar folders from <strong>${sourceProfile}</strong> are applied automatically on merge.</p>`
+        : "";
     summaryEl.innerHTML = `
         <span><strong>${scopeCount}</strong> scope(s)</span>
         <span><strong>${attachmentCount}</strong> screenshot(s)</span>
+        ${folderSummary}
         <span class="bundle-summary-new">${summary.new} new</span>
         <span class="bundle-summary-modified">${summary.modified} modified</span>
         <span class="bundle-summary-unchanged">${summary.unchanged} unchanged</span>
+        ${mergeHint}
     `;
 
     treeEl.innerHTML = "";
@@ -215,7 +223,9 @@ export function bindBundleReview({ toast, onComplete } = {}) {
             return;
         }
         const selectedIds = collectCheckedIds(reviewState);
-        if (!selectedIds.length) {
+        const isWorkspaceMerge = Boolean(reviewState.sourceProfile);
+        const hasFolders = (reviewState.folderCount || 0) > 0;
+        if (!selectedIds.length && !(isWorkspaceMerge && hasFolders)) {
             toast?.("Select at least one item to import.", "warning");
             return;
         }
@@ -229,9 +239,15 @@ export function bindBundleReview({ toast, onComplete } = {}) {
         try {
             const result = await applyTeamBundle(reviewState.bundleId, selectedIds);
             const { sourceProfile, targetProfile } = reviewState;
-            const mergeLabel = sourceProfile
-                ? `Merged ${result.count} test scope(s) from workspace "${sourceProfile}".`
-                : `Imported ${result.count} test scope(s) from team bundle.`;
+            let mergeLabel;
+            if (sourceProfile) {
+                const folderBit = result.layoutApplied
+                    ? ` Folders updated${result.folderCount ? ` (${result.folderCount})` : ""}.`
+                    : "";
+                mergeLabel = `Merged ${result.count} test scope(s) from workspace "${sourceProfile}".${folderBit}`;
+            } else {
+                mergeLabel = `Imported ${result.count} test scope(s) from team bundle.`;
+            }
             closeBundleReview();
             await onCompleteCallback?.({
                 ...result,

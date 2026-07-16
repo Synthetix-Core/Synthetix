@@ -1,4 +1,4 @@
-"""Shared helpers for DATA GAME Excel export/import (format v2)."""
+"""Shared helpers for Synthetix Platform Excel export/import (format v2)."""
 
 import io
 import json

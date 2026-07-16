@@ -1,4 +1,4 @@
-# DATA GAME — automated tests
+# Synthetix Platform — automated tests
 
 Three test suites run in CI on every **pull request** and **push to `main`**, and before **version releases** (`v*` tags).
 

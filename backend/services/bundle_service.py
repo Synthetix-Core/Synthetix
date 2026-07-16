@@ -496,12 +496,19 @@ class BundleImportService:
             "modified": sum(1 for s in tree if s["status"] == "modified"),
             "unchanged": sum(1 for s in tree if s["status"] == "unchanged"),
         }
+        layout = bundle.get("scopeLayout") or {}
+        folder_count = sum(
+            1
+            for node in (layout.get("tree") or [])
+            if isinstance(node, dict) and node.get("type") == "folder"
+        )
         return {
             "bundleId": bundle_id,
             "summary": summary,
             "scopes": tree,
             "attachmentCount": len(bundle["attachments"]),
             "scopeCount": len(bundle["scopes"]),
+            "folderCount": folder_count,
         }
 
     def _stage_scopes_from_profile(
@@ -553,11 +560,16 @@ class BundleImportService:
                 json.dump(payload, handle, ensure_ascii=False, indent=2)
 
         layout_service = ScopeLayoutService(source_paths)
-        scope_layout = layout_service.load_layout(sorted(incoming.keys()))
+        # Match team-bundle export: load full source layout, then keep folders
+        # (including empty ones) for the scopes included in this merge.
+        full_names = [row["name"] for row in source_db.list_projects()]
+        full_layout = layout_service.load_layout(full_names)
+        scope_layout = normalize_layout(full_layout, sorted(incoming.keys()))
         with open(os.path.join(root, "scope-layout.json"), "w", encoding="utf-8") as handle:
             json.dump(scope_layout, handle, ensure_ascii=False, indent=2)
             handle.write("\n")
 
+        folder_count = sum(1 for node in scope_layout.get("tree") or [] if node.get("type") == "folder")
         manifest = {
             "format": BUNDLE_FORMAT,
             "version": BUNDLE_VERSION,
@@ -566,6 +578,7 @@ class BundleImportService:
             "attachments": sorted(bundled_attachments.keys()),
             "sourceProfile": source,
             "scopeLayout": True,
+            "folderCount": folder_count,
         }
         with open(os.path.join(root, "manifest.json"), "w", encoding="utf-8") as handle:
             json.dump(manifest, handle, ensure_ascii=False, indent=2)
@@ -597,6 +610,14 @@ class BundleImportService:
             len(collect_attachment_filenames(payload))
             for payload in incoming.values()
         )
+        folder_count = 0
+        manifest_path = os.path.join(self._bundle_root(bundle_id), "manifest.json")
+        if os.path.isfile(manifest_path):
+            try:
+                with open(manifest_path, encoding="utf-8") as handle:
+                    folder_count = int((json.load(handle) or {}).get("folderCount") or 0)
+            except (OSError, json.JSONDecodeError, TypeError, ValueError):
+                folder_count = 0
         return {
             "bundleId": bundle_id,
             "sourceProfile": source,
@@ -605,6 +626,7 @@ class BundleImportService:
             "scopes": tree,
             "attachmentCount": attachment_count,
             "scopeCount": len(incoming),
+            "folderCount": folder_count,
         }
 
     def apply_bundle(self, bundle_id: str, selected_ids: list[str]) -> dict:
@@ -615,6 +637,8 @@ class BundleImportService:
         bundle = self._load_bundle(bundle_id)
         selected = set(selected_ids or [])
         applied: list[str] = []
+        layout_applied = False
+        folder_count = 0
 
         try:
             for scope_name, incoming in bundle["scopes"].items():
@@ -630,7 +654,18 @@ class BundleImportService:
                 self.projects.save_project(scope_name, merged, revive_deleted=True)
                 applied.append(scope_name)
 
-            if applied and bundle.get("scopeLayout") is not None:
+            # Workspace merges stage the full source sidebar layout. Apply it for
+            # every staged scope — not only content-selected ones — so folders
+            # still land when unchanged scopes stay unchecked by default.
+            manifest = bundle.get("manifest") or {}
+            is_workspace_merge = bool(manifest.get("sourceProfile"))
+            layout_scopes = (
+                list(bundle["scopes"].keys())
+                if is_workspace_merge
+                else applied
+            )
+
+            if layout_scopes and bundle.get("scopeLayout") is not None:
                 paths = get_profile_paths()
                 layout_service = ScopeLayoutService(paths)
                 all_names = [row["name"] for row in self.projects.list_projects()]
@@ -638,14 +673,25 @@ class BundleImportService:
                 merged_layout = merge_bundle_layout(
                     current_layout,
                     bundle["scopeLayout"],
-                    applied,
+                    layout_scopes,
                     all_names,
                 )
                 layout_service.save_layout(merged_layout, all_names)
+                layout_applied = True
+                folder_count = sum(
+                    1
+                    for node in (merged_layout.get("tree") or [])
+                    if isinstance(node, dict) and node.get("type") == "folder"
+                )
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
-        return {"applied": applied, "count": len(applied)}
+        return {
+            "applied": applied,
+            "count": len(applied),
+            "layoutApplied": layout_applied,
+            "folderCount": folder_count,
+        }
 
     def _install_attachments(self, bundle: dict, payload: dict) -> dict[str, str]:
         needed = collect_attachment_filenames(payload)

@@ -33,17 +33,92 @@ def test_cannot_delete_default_workspace(client):
     assert response.status_code == 400
 
 
-def test_workspace_merge_preview_requires_different_source(client):
-    client.post("/api/workspace/profiles", json={"name": "merge_source"})
+def test_workspace_merge_preserves_folders(client, sample_regression_scope):
+    """Merging from another workspace applies sidebar folders even when scopes are unchanged."""
+    import uuid
+
+    source = f"merge_folders_{uuid.uuid4().hex[:8]}"
+    scope_a = "merge_folder_a"
+    scope_b = "merge_folder_b"
+    headers = {"X-Data-Game-Profile": source}
+
+    create = client.post("/api/workspace/profiles", json={"name": source})
+    assert create.status_code == 200
+
     try:
-        response = client.post(
+        for name in (scope_a, scope_b):
+            payload = sample_regression_scope.copy()
+            payload["meta"] = {**payload["meta"], "name": name}
+            # Identical content on source and default so scopes stay "unchanged"
+            assert client.post(
+                f"/api/projects/{name}?revive=1",
+                json=payload,
+                headers=headers,
+            ).status_code == 200
+            assert client.post(
+                f"/api/projects/{name}?revive=1",
+                json=payload,
+            ).status_code == 200
+
+        layout = {
+            "version": 1,
+            "tree": [
+                {
+                    "type": "folder",
+                    "id": "f_merge_src",
+                    "label": "From main workspace",
+                    "scopes": [scope_a, scope_b],
+                },
+            ],
+            "collapsedFolderIds": [],
+        }
+        assert client.put(
+            "/api/workspace/scope-layout",
+            json={"layout": layout},
+            headers=headers,
+        ).status_code == 200
+
+        # Default workspace starts flat (no folders)
+        assert client.put(
+            "/api/workspace/scope-layout",
+            json={
+                "layout": {
+                    "version": 1,
+                    "tree": [
+                        {"type": "scope", "name": scope_a},
+                        {"type": "scope", "name": scope_b},
+                    ],
+                    "collapsedFolderIds": [],
+                },
+            },
+        ).status_code == 200
+
+        preview = client.post(
             "/api/workspace/merge/preview",
-            json={"sourceProfile": "default"},
+            json={"sourceProfile": source},
         )
-        assert response.status_code == 400
-        assert "different" in response.get_json()["message"].lower()
+        assert preview.status_code == 200
+        preview_data = preview.get_json()
+        assert preview_data["status"] == "success"
+        assert preview_data.get("folderCount", 0) >= 1
+        bundle_id = preview_data["bundleId"]
+
+        # Default review selection leaves unchanged scopes unchecked — folders must still apply
+        apply = client.post(
+            "/api/export/bundle/apply",
+            json={"bundleId": bundle_id, "selectedIds": []},
+        )
+        assert apply.status_code == 200
+
+        loaded = client.get("/api/workspace/scope-layout")
+        assert loaded.status_code == 200
+        tree = loaded.get_json()["layout"]["tree"]
+        folders = [node for node in tree if node.get("type") == "folder"]
+        assert folders
+        assert folders[0]["label"] == "From main workspace"
+        assert folders[0]["scopes"] == [scope_a, scope_b]
     finally:
-        client.delete("/api/workspace/profiles/merge_source")
+        client.delete(f"/api/workspace/profiles/{source}")
 
 
 def test_scope_layout_get_and_save(client, sample_regression_scope):

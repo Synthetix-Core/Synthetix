@@ -47,5 +47,5 @@ def create_app() -> Flask:
         from flask import jsonify
         return jsonify({"version": VERSION})
 
-    logger.info("DATA GAME app ready (frontend=%s, version=%s)", FRONTEND_DIR, VERSION)
+    logger.info("Synthetix Platform app ready (frontend=%s, version=%s)", FRONTEND_DIR, VERSION)
     return app
