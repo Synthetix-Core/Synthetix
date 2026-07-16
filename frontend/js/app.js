@@ -142,6 +142,9 @@ let reviveNextSave = false;
 let formNodeId = null;
 let lastDeselectedNodeId = null;
 let historyCapturedForEdit = false;
+let formBaseline = null;
+/** True while the Edit panel has changes not yet saved to disk. */
+let editorDirty = false;
 let popupManuallyClosed = false;
 let scopeLayout = createEmptyLayout();
 
@@ -216,6 +219,8 @@ const fieldEditor = new FieldEditor("sections-root", "section-presets", {
             }
             applyNodeChanges(nodeId);
             persistCurrentGraph();
+            formBaseline = serializeNodeForm(nodeId);
+            editorDirty = true;
         }
         markDirty();
         clearTimeout(saveTimer);
@@ -746,6 +751,7 @@ function markDirty() {
 
 function markClean() {
     dirty = false;
+    editorDirty = false;
     saveInFlight = false;
     clearTimeout(saveTimer);
     clearTimeout(layoutSaveTimer);
@@ -923,6 +929,8 @@ function scheduleApply() {
         }
         applyNodeChanges(nodeId);
         persistCurrentGraph();
+        formBaseline = serializeNodeForm(nodeId);
+        editorDirty = true;
         scheduleSave();
     }, 280);
 }
@@ -959,6 +967,7 @@ function emergencyPersistAndSave() {
         { revive: reviveNextSave, editVerified: wantsVerifiedEditParam() },
     );
     dirty = false;
+    editorDirty = false;
     clearTimeout(saveTimer);
     clearTimeout(layoutSaveTimer);
     saveTimer = null;
@@ -997,6 +1006,7 @@ function restoreHistorySnapshot(snapshot) {
         store.rememberView();
         historyCapturedForEdit = false;
         formNodeId = null;
+        formBaseline = null;
         loadCurrentView();
         hideNodePanel();
         updateViewUi();
@@ -1412,12 +1422,13 @@ function serializeNodeState(nodeId) {
 }
 
 function nodeHasFormChanges(nodeId = formNodeId || graph.selectedNodeId) {
-    if (!nodeId) {
+    if (!nodeId || formNodeId !== nodeId) {
         return false;
     }
     const form = serializeNodeForm(nodeId);
-    const state = serializeNodeState(nodeId);
-    return form !== null && state !== null && form !== state;
+    // Compare against the form snapshot taken when the editor opened — not the
+    // graph model — so open/close without edits never looks like a change.
+    return form !== null && formBaseline !== null && form !== formBaseline;
 }
 
 function syncNodeTypeUi(type) {
@@ -1609,6 +1620,7 @@ function loadCurrentView({ opening = false } = {}) {
     graph.selectedNodeIds = [];
     graph.selectedEdgeId = null;
     formNodeId = null;
+    formBaseline = null;
     graph.network?.unselectAll();
 
     const pruned = pruneCurrentGraphIfNeeded();
@@ -2038,8 +2050,10 @@ async function openProject(name, { force = false, description = "", revive = fal
 
     cancelPendingSave();
     formNodeId = null;
+    formBaseline = null;
     lastDeselectedNodeId = null;
     historyCapturedForEdit = false;
+    editorDirty = false;
     popupManuallyClosed = false;
     graph.network?.unselectAll();
     hideNodePanel();
@@ -2190,13 +2204,31 @@ async function handleCanvasDeselect(wasNodeId) {
 
     if (!wasNodeId) {
         formNodeId = null;
+        formBaseline = null;
         popupManuallyClosed = false;
         hideNodePanel();
         return;
     }
 
-    if (!isUnsaved() || !getUserSettings().confirmBeforeLeave) {
+    // Unapplied form edits, or Edit-section changes not yet saved to disk.
+    const hasUnsavedEdits = nodeHasFormChanges(wasNodeId) || (editorDirty && isUnsaved());
+
+    if (!hasUnsavedEdits) {
         formNodeId = null;
+        formBaseline = null;
+        popupManuallyClosed = false;
+        hideNodePanel();
+        return;
+    }
+
+    if (!getUserSettings().confirmBeforeLeave) {
+        if (nodeHasFormChanges(wasNodeId)) {
+            applyNodeChanges(wasNodeId);
+            persistCurrentGraph();
+        }
+        scheduleSave();
+        formNodeId = null;
+        formBaseline = null;
         popupManuallyClosed = false;
         hideNodePanel();
         return;
@@ -2204,29 +2236,41 @@ async function handleCanvasDeselect(wasNodeId) {
 
     const choice = await showUnsavedDialog();
     if (choice === "cancel") {
+        // Keep the Edit panel open without resetting editorDirty / form baseline.
         graph.network.selectNodes([wasNodeId]);
-        showNodeEditor(wasNodeId);
+        formNodeId = wasNodeId;
+        showNodePanel();
         return;
     }
     if (choice === "save") {
+        if (nodeHasFormChanges(wasNodeId)) {
+            applyNodeChanges(wasNodeId);
+            persistCurrentGraph();
+        }
         const ok = await flushSave({ silent: false, notify: true, refreshList: false });
         if (!ok) {
             graph.network.selectNodes([wasNodeId]);
-            showNodeEditor(wasNodeId);
+            formNodeId = wasNodeId;
+            showNodePanel();
             return;
         }
+        editorDirty = false;
     }
     if (choice === "discard") {
+        editorDirty = false;
         await reloadCurrentProjectFromDisk();
     }
 
     formNodeId = null;
+    formBaseline = null;
     popupManuallyClosed = false;
     hideNodePanel();
 }
 
 function showMultiNodeEditor(nodeIds) {
     formNodeId = null;
+    formBaseline = null;
+    editorDirty = false;
     popupManuallyClosed = false;
     showMultiSelectPanel(nodeIds.length);
     setStatus(`${nodeIds.length} steps selected — Ctrl+click to adjust, Delete to remove`);
@@ -2555,6 +2599,8 @@ function showNodeEditor(nodeId) {
     refreshModuleStepOrderEditor(nodeId);
 
     historyCapturedForEdit = false;
+    editorDirty = false;
+    formBaseline = serializeNodeForm(nodeId);
 }
 
 function populateNodeForm(node, isSubProject, isOutput = false) {
@@ -3145,11 +3191,6 @@ async function bootstrap() {
         onNodeDeselecting: (nodeId) => {
             lastDeselectedNodeId = nodeId;
             flushPendingApply();
-            if (nodeHasFormChanges(nodeId)) {
-                applyNodeChanges(nodeId);
-                persistCurrentGraph();
-                scheduleSave();
-            }
         },
         onNodeSelected: showNodeEditor,
         onMultiNodeSelected: showMultiNodeEditor,
