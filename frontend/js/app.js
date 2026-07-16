@@ -657,7 +657,8 @@ function updateDirtyUi() {
 }
 
 function isUnsaved() {
-    return dirty || saveInFlight || saveTimer !== null || layoutSaveTimer !== null || applyTimer !== null;
+    // Pending layout-only auto-saves (node drag positions) are not content edits.
+    return dirty || saveInFlight || saveTimer !== null || applyTimer !== null;
 }
 
 function flushPendingApply() {
@@ -905,10 +906,8 @@ function scheduleLayoutSave() {
     clearTimeout(layoutSaveTimer);
     layoutSaveTimer = setTimeout(() => {
         layoutSaveTimer = null;
-        updateDirtyUi();
         flushSave({ silent: true, refreshList: false });
     }, LAYOUT_AUTO_SAVE_MS);
-    updateDirtyUi();
 }
 
 function scheduleApply() {
@@ -1638,6 +1637,8 @@ function onGraphContentChanged() {
     if (formNodeId) {
         refreshModuleStepOrderEditor(formNodeId);
     }
+    // Structural edits (add/remove nodes, links, groups) always count as unsaved work.
+    markDirty();
     scheduleSave();
 }
 
@@ -1675,7 +1676,7 @@ function onLayoutOnlyChanged() {
     if (before === after) {
         return;
     }
-    markDirty();
+    // Canvas reorganization only — persist quietly, never treat as unsaved content.
     scheduleLayoutSave();
 }
 

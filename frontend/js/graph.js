@@ -496,9 +496,9 @@ export class GraphManager {
         });
     }
 
-    addNodeAtCenter() {
+    addNodeAtCenter(defaults = {}) {
         const center = this.getCanvasCenter();
-        this.addNodeAt(center.x, center.y);
+        this.addNodeAt(center.x, center.y, defaults);
     }
 
     addNodeAt(x, y, defaults = {}) {
@@ -702,7 +702,7 @@ export class GraphManager {
         const edgeId = directedEdgeKey(fromId, toId);
 
         if (this.linkExists(fromId, toId)) {
-            this.onStatus?.("A link already exists between these items (including group links)");
+            this.onStatus?.("A link already exists between these two items");
             return false;
         }
 
@@ -826,7 +826,7 @@ export class GraphManager {
 
         const edgeId = directedEdgeKey(from, to);
         if (this.linkExists(from, to)) {
-            this.onStatus?.("A link already exists between these items (including group links)");
+            this.onStatus?.("A link already exists between these two items");
             return false;
         }
 

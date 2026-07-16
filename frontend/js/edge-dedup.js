@@ -4,6 +4,12 @@ export function directedEdgeKey(from, to) {
     return `${String(from)}__${String(to)}`;
 }
 
+export function undirectedEdgeKey(from, to) {
+    const left = String(from);
+    const right = String(to);
+    return left < right ? `${left}~~${right}` : `${right}~~${left}`;
+}
+
 export function dedupeDirectedEdges(edges = []) {
     const seen = new Set();
     const result = [];
@@ -12,14 +18,15 @@ export function dedupeDirectedEdges(edges = []) {
         if (!edge?.from || !edge?.to || edge.from === edge.to) {
             return;
         }
-        const key = directedEdgeKey(edge.from, edge.to);
-        if (seen.has(key)) {
+        // One arrow max between a pair (either direction).
+        const pairKey = undirectedEdgeKey(edge.from, edge.to);
+        if (seen.has(pairKey)) {
             return;
         }
-        seen.add(key);
+        seen.add(pairKey);
         result.push({
             ...edge,
-            id: key,
+            id: directedEdgeKey(edge.from, edge.to),
         });
     });
 
@@ -42,12 +49,12 @@ export function hasDirectedEdge(from, to, visEdges = [], groupEdges = [], ignore
 export function isRedundantLink(from, to, groups = [], visEdges = [], groupEdges = [], ignoreKey = null) {
     const fromId = String(from);
     const toId = String(to);
-    const selfKey = directedEdgeKey(fromId, toId);
     const ignore = ignoreKey ? new Set([ignoreKey]) : null;
 
     const exists = (left, right) => hasDirectedEdge(left, right, visEdges, groupEdges, ignore);
 
-    if (!ignore && exists(fromId, toId)) {
+    // Block same-direction and reverse arrows between the same two items.
+    if (!ignore && (exists(fromId, toId) || exists(toId, fromId))) {
         return true;
     }
 
@@ -56,12 +63,12 @@ export function isRedundantLink(from, to, groups = [], visEdges = [], groupEdges
 
     if (!fromGroupId && !toGroupId) {
         for (const group of groupsContainingNode(fromId, groups)) {
-            if (exists(groupRef(group.id), toId)) {
+            if (exists(groupRef(group.id), toId) || exists(toId, groupRef(group.id))) {
                 return true;
             }
         }
         for (const group of groupsContainingNode(toId, groups)) {
-            if (exists(fromId, groupRef(group.id))) {
+            if (exists(fromId, groupRef(group.id)) || exists(groupRef(group.id), fromId)) {
                 return true;
             }
         }
@@ -70,7 +77,7 @@ export function isRedundantLink(from, to, groups = [], visEdges = [], groupEdges
     if (fromGroupId) {
         const group = (groups || []).find((item) => item.id === fromGroupId);
         for (const nodeId of group?.nodeIds || []) {
-            if (exists(nodeId, toId)) {
+            if (exists(nodeId, toId) || exists(toId, nodeId)) {
                 return true;
             }
         }
@@ -79,7 +86,7 @@ export function isRedundantLink(from, to, groups = [], visEdges = [], groupEdges
     if (toGroupId) {
         const group = (groups || []).find((item) => item.id === toGroupId);
         for (const nodeId of group?.nodeIds || []) {
-            if (exists(fromId, nodeId)) {
+            if (exists(fromId, nodeId) || exists(nodeId, fromId)) {
                 return true;
             }
         }

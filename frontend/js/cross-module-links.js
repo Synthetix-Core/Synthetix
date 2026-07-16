@@ -77,7 +77,7 @@ export function decorateCrossModuleEdge(edge, isDark = false) {
         fromLabel: edge.fromLabel,
         toLabel: edge.toLabel,
         outputId: edge.outputId,
-        label: `${fromLabel} → ${toLabel} · ${dep.label}`,
+        label: dep.label,
         title: [
             `Exit point: ${outputLabel}`,
             `${fromLabel} → ${toLabel}`,
