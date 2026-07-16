@@ -496,12 +496,19 @@ class BundleImportService:
             "modified": sum(1 for s in tree if s["status"] == "modified"),
             "unchanged": sum(1 for s in tree if s["status"] == "unchanged"),
         }
+        layout = bundle.get("scopeLayout") or {}
+        folder_count = sum(
+            1
+            for node in (layout.get("tree") or [])
+            if isinstance(node, dict) and node.get("type") == "folder"
+        )
         return {
             "bundleId": bundle_id,
             "summary": summary,
             "scopes": tree,
             "attachmentCount": len(bundle["attachments"]),
             "scopeCount": len(bundle["scopes"]),
+            "folderCount": folder_count,
         }
 
     def _stage_scopes_from_profile(
