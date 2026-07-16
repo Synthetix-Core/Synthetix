@@ -1,4 +1,4 @@
-"""Smoke verification for DATA GAME API and export services."""
+"""Smoke verification for Synthetix Platform API and export services."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def main() -> None:
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
 
-    print("DATA GAME verification\n")
+    print("Synthetix Platform verification\n")
 
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["QA_GRAPH_DB"] = str(Path(tmp) / "verify.db")

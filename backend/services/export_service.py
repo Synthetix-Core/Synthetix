@@ -283,7 +283,7 @@ class ExportService:
     def _write_readme_sheet(self, worksheet, formats: dict) -> None:
         worksheet.set_column(0, 0, 72)
         lines = [
-            ("DATA GAME — Excel export", "readme_title"),
+            ("Synthetix Platform — Excel export", "readme_title"),
             (f"Format v{EXPORT_FORMAT_VERSION}", "readme_body"),
             ("", "readme_body"),
             ("Each scope sheet is organized as:", "readme_body"),
@@ -293,7 +293,7 @@ class ExportService:
             ("Table fields expand inside the Value area (one column per table column).", "readme_body"),
             ("Field names are stored in metadata; the sheet shows Section and Value only.", "readme_body"),
             ("Screenshots are enlarged in the Value column for readability.", "readme_body"),
-            ("Editable cells can be re-imported into DATA GAME.", "readme_body"),
+            ("Editable cells can be re-imported into Synthetix Platform.", "readme_body"),
         ]
         for index, (text, fmt_key) in enumerate(lines):
             worksheet.write(index, 0, text, formats[fmt_key])

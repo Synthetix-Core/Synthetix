@@ -1,4 +1,4 @@
-"""Terminal logging for the DATA GAME server."""
+"""Terminal logging for the Synthetix Platform server."""
 
 from __future__ import annotations
 

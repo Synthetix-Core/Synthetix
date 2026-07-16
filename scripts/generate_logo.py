@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate DATA GAME brand assets ÔÇö balanced logo (clean but not bare)."""
+"""Generate Synthetix Platform brand assets — balanced logo (clean but not bare)."""
 
 from pathlib import Path
 
@@ -25,12 +25,12 @@ ICON_MARK = """  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#bg)
   <circle cx="46" cy="40" r="5.2" fill="#ffffff"/>
   <circle cx="46" cy="40" r="2.2" fill="#0d9488"/>"""
 
-ICON_SVG = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="DATA GAME">
+ICON_SVG = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Synthetix Platform">
 {ICON_DEFS}
 {ICON_MARK}
 </svg>"""
 
-FULL_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" role="img" aria-label="DATA GAME">
+FULL_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" role="img" aria-label="Synthetix Platform">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="44" y2="44" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#0f766e"/>
@@ -58,7 +58,7 @@ FULL_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" role=
   <text x="118" y="32" font-family="Segoe UI, system-ui, sans-serif" font-size="22" font-weight="600" fill="url(#game)" letter-spacing="0.3">GAME</text>
 </svg>"""
 
-FULL_SVG_DARK = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" role="img" aria-label="DATA GAME">
+FULL_SVG_DARK = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" role="img" aria-label="Synthetix Platform">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="44" y2="44" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#0f766e"/>

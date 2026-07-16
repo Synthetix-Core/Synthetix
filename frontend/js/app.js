@@ -1745,7 +1745,7 @@ function updateViewUi() {
     }
 
     if (inOverview && showOverviewEmpty) {
-        setStatus("Create test modules to organize your QA data game");
+        setStatus("Create test modules to organize your tests on Synthetix Platform");
     } else if (!inOverview && slug) {
         const label = store.getSubProjectMeta(slug).label || slug;
         setStatus(`${label} — build steps, link dependencies, drag + to connect`);

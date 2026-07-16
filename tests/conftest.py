@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for DATA GAME tests."""
+"""Shared pytest fixtures for Synthetix Platform tests."""
 
 from __future__ import annotations
 

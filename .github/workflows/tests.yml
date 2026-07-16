@@ -1,6 +1,8 @@
 name: CI Tests
 
 on:
+  schedule:
+    - cron: "0 3 * * *"
   workflow_call:
 
 jobs:
