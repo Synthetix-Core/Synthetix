@@ -3,30 +3,23 @@ hide:
   - navigation
 ---
 
-<div class="sx-hero" markdown>
-
-![Synthetix](assets/colored-logo.svg){ .sx-hero-logo }
-
-# Synthetix Platform
-
-Map QA test data and flows as an interactive graph — local-first, visual, and built for integration.
-
-<div class="sx-hero-badges" markdown>
-
-[ :fontawesome-brands-github: GitHub ](https://github.com/Ashraf-Khabar/Synthetix){ .sx-badge }
-[ :fontawesome-brands-docker: Docker Hub ](https://hub.docker.com/r/akaax/synthetix){ .sx-badge }
-[ :material-rocket-launch: Quick start ](getting-started.md){ .sx-badge }
-[ :material-api: REST API ](integration/rest-api.md){ .sx-badge }
-
-</div>
-
-</div>
+<section class="sx-hero" markdown="0">
+  <img src="assets/colored-logo.svg" alt="Synthetix" class="sx-hero-logo" width="200" height="200">
+  <h1>Synthetix Platform</h1>
+  <p>Map QA test data and flows as an interactive graph — local-first, visual, and built for integration.</p>
+  <div class="sx-hero-badges">
+    <a class="sx-badge" href="https://github.com/Ashraf-Khabar/Synthetix">GitHub</a>
+    <a class="sx-badge" href="https://hub.docker.com/r/akaax/synthetix">Docker Hub</a>
+    <a class="sx-badge" href="getting-started/">Quick start</a>
+    <a class="sx-badge" href="integration/rest-api/">REST API</a>
+  </div>
+</section>
 
 Synthetix is a **local-first** web application for QA teams. Instead of flat spreadsheets, you model scenarios as a graph: each **step** is a node, each **dependency** is a link, and each step carries a structured **test data sheet**.
 
-<div class="grid cards" markdown>
+<div class="grid cards" markdown="1">
 
--   :material-rocket-launch: **Get running**
+-   :material-rocket-launch:{ .lg .middle } **Get running**
 
     ---
 
@@ -34,7 +27,7 @@ Synthetix is a **local-first** web application for QA teams. Instead of flat spr
 
     [:octicons-arrow-right-24: Getting started](getting-started.md)
 
--   :material-sitemap: **Learn the model**
+-   :material-sitemap:{ .lg .middle } **Learn the model**
 
     ---
 
@@ -42,7 +35,7 @@ Synthetix is a **local-first** web application for QA teams. Instead of flat spr
 
     [:octicons-arrow-right-24: Concepts](concepts.md)
 
--   :material-api: **Integrate**
+-   :material-api:{ .lg .middle } **Integrate**
 
     ---
 
@@ -50,7 +43,7 @@ Synthetix is a **local-first** web application for QA teams. Instead of flat spr
 
     [:octicons-arrow-right-24: Integration](integration/overview.md)
 
--   :material-code-braces: **Python API**
+-   :material-code-braces:{ .lg .middle } **Python API**
 
     ---
 
