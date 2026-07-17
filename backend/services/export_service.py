@@ -1,3 +1,5 @@
+"""Excel workbook export for test scopes (styled sheets + round-trip meta)."""
+
 import io
 import json
 import re

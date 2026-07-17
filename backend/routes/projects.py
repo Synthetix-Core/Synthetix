@@ -1,3 +1,5 @@
+"""HTTP routes for test scopes (list, load, save, delete, rename)."""
+
 import logging
 
 from flask import Blueprint, jsonify, request
@@ -11,6 +13,7 @@ projects_bp = Blueprint("projects", __name__, url_prefix="/api/projects")
 
 @projects_bp.route("", methods=["GET"])
 def list_projects():
+    """`GET /api/projects` — return all non-deleted scopes in the active workspace."""
     projects = get_project_service().list_projects()
     log_action(logger, "List scopes", count=len(projects))
     return jsonify(projects)
@@ -18,6 +21,7 @@ def list_projects():
 
 @projects_bp.route("/<name>", methods=["GET"])
 def get_project(name):
+    """`GET /api/projects/<name>` — load the full scope JSON payload."""
     try:
         data = get_project_service().load_project(name)
         log_action(logger, "Open scope", scope=name)
@@ -30,6 +34,12 @@ def get_project(name):
 
 @projects_bp.route("/<name>", methods=["POST"])
 def save_project(name):
+    """`POST /api/projects/<name>` — save scope body.
+
+    Query params:
+        revive: `1` to revive a soft-deleted scope.
+        editVerified: `1` when unlocking a complete/locked scope for edits.
+    """
     try:
         revive = request.args.get("revive") == "1"
         edit_verified = request.args.get("editVerified") == "1"
@@ -65,6 +75,7 @@ def save_project(name):
 
 @projects_bp.route("/<name>", methods=["DELETE"])
 def delete_project(name):
+    """`DELETE /api/projects/<name>` — soft-delete a test scope."""
     try:
         deleted = get_project_service().delete_project(name)
         if not deleted:
@@ -79,6 +90,7 @@ def delete_project(name):
 
 @projects_bp.route("/<name>/rename", methods=["POST"])
 def rename_project(name):
+    """`POST /api/projects/<name>/rename` — body `{\"newName\": \"...\"}`."""
     try:
         body = request.get_json(force=True) or {}
         new_name = body.get("newName", "").strip()

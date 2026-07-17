@@ -1,3 +1,5 @@
+"""Flask application factory — registers API blueprints and static UI routes."""
+
 import os
 
 from flask import Flask, request, send_from_directory
@@ -12,6 +14,8 @@ from backend.routes.workspace import workspace_bp
 
 
 def create_app() -> Flask:
+    """Build and return the Synthetix Flask app (API + frontend static files)."""
+
     logger = configure_logging()
     app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path="")
     app.register_blueprint(projects_bp)

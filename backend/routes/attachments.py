@@ -1,3 +1,5 @@
+"""HTTP routes for screenshot / attachment upload and download."""
+
 import logging
 import mimetypes
 
@@ -14,6 +16,7 @@ attachments_bp = Blueprint("attachments", __name__, url_prefix="/api/attachments
 
 @attachments_bp.route("", methods=["POST"])
 def upload_attachment():
+    """`POST /api/attachments` — multipart `file` upload (screenshot / image)."""
     upload = request.files.get("file")
     try:
         meta = get_attachment_service().save_upload(upload)
@@ -27,6 +30,7 @@ def upload_attachment():
 
 @attachments_bp.route("/<filename>", methods=["GET"])
 def get_attachment(filename):
+    """`GET /api/attachments/<filename>` — serve an attachment (optional `?profile=`)."""
     profile_query = request.args.get("profile")
     if profile_query:
         paths = build_profile_paths(normalize_profile_name(profile_query))

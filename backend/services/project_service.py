@@ -1,3 +1,5 @@
+"""Load and persist test scopes (projects) in the active workspace database."""
+
 import copy
 import json
 import os

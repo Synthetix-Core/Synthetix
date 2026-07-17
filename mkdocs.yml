@@ -1,0 +1,157 @@
+site_name: Synthetix Platform
+site_description: Local-first QA graph tool — map test data and flows, integrate via HTTP API
+site_url: https://ashraf-khabar.github.io/Synthetix/
+site_author: Ashraf-Khabar
+repo_url: https://github.com/Ashraf-Khabar/Synthetix
+repo_name: Ashraf-Khabar/Synthetix
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: material
+  custom_dir: docs/overrides
+  logo: assets/logo-icon.svg
+  favicon: assets/colored-logo.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - announce.dismiss
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - content.tooltips
+    - toc.follow
+  font:
+    text: DM Sans
+    code: JetBrains Mono
+  icon:
+    repo: fontawesome/brands/github
+    admonition:
+      note: material/information-outline
+      tip: material/fire
+      warning: material/alert
+      danger: material/lightning-bolt
+
+plugins:
+  - search
+  - autorefs
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [.]
+          options:
+            docstring_style: google
+            docstring_section_style: spacy
+            show_source: true
+            show_root_heading: true
+            show_root_full_path: false
+            show_root_toc_entry: true
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            show_signature: true
+            show_signature_annotations: true
+            show_if_no_docstring: true
+            separate_signature: true
+            signature_crossrefs: true
+            merge_init_into_class: true
+            members_order: source
+            summary: true
+            filters:
+              - "!^_"
+              - "!^logger$"
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - def_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.tasklist:
+      custom_checkbox: true
+
+extra_css:
+  - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/extra.js
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/Ashraf-Khabar/Synthetix
+    - icon: fontawesome/brands/docker
+      link: https://hub.docker.com/r/akaax/synthetix
+  generator: false
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Concepts: concepts.md
+  - Integration:
+      - Overview: integration/overview.md
+      - REST API: integration/rest-api.md
+      - Workspaces: integration/workspaces.md
+      - Bundles & Excel: integration/bundles-excel.md
+  - API reference:
+      - Overview: reference/index.md
+      - Config: reference/config.md
+      - App factory: reference/app-factory.md
+      - Runtime: reference/runtime.md
+      - Profile context: reference/profile-context.md
+      - Routes:
+          - Projects: reference/routes-projects.md
+          - Export: reference/routes-export.md
+          - Workspace: reference/routes-workspace.md
+          - Backup: reference/routes-backup.md
+          - Attachments: reference/routes-attachments.md
+      - Services:
+          - Bundle: reference/services-bundle.md
+          - Scope layout: reference/services-scope-layout.md
+          - Export: reference/services-export.md
+          - Project: reference/services-project.md
