@@ -1,3 +1,5 @@
+"""HTTP routes for SQLite backup list, create, and download."""
+
 from flask import Blueprint, jsonify, request, send_file
 
 from backend.runtime import get_profile_paths
@@ -8,6 +10,7 @@ backup_bp = Blueprint("backup", __name__, url_prefix="/api/backup")
 
 @backup_bp.route("", methods=["GET"])
 def get_backups():
+    """`GET /api/backup` — paginated backup list (`page`, `pageSize`, date filters)."""
     paths = get_profile_paths()
     page = request.args.get("page", 1, type=int)
     page_size = request.args.get("pageSize", 5, type=int)
@@ -27,6 +30,7 @@ def get_backups():
 
 @backup_bp.route("", methods=["POST"])
 def post_backup():
+    """`POST /api/backup` — create a SQLite backup now."""
     paths = get_profile_paths()
     created = create_backup(paths, force=True)
     if not created:
@@ -43,6 +47,7 @@ def post_backup():
 
 @backup_bp.route("/download/<filename>", methods=["GET"])
 def download_backup(filename: str):
+    """`GET /api/backup/download/<filename>` — download a `.db` backup file."""
     paths = get_profile_paths()
     path = resolve_backup_path(paths, filename)
     if not path:

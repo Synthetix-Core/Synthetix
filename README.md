@@ -9,12 +9,31 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.0.9-0d9488?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIi8+PC9zdmc+" alt="Version">
+  <a href="https://ashraf-khabar.github.io/Synthetix/"><img src="https://img.shields.io/badge/docs-GitHub_Pages-0d9488?style=for-the-badge" alt="Docs"></a>
   <a href="https://hub.docker.com/r/akaax/synthetix"><img src="https://img.shields.io/badge/docker-akaax%2Fsynthetix-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Hub"></a>
   <img src="https://img.shields.io/badge/python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/flask-3.0-000000?style=for-the-badge&logo=flask&logoColor=white" alt="Flask">
   <img src="https://img.shields.io/badge/storage-SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite">
   <img src="https://img.shields.io/badge/frontend-vanilla_JS-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript">
 </p>
+
+---
+
+## Documentation
+
+Full product & integration docs (MkDocs Material) are published on **GitHub Pages**:
+
+**[https://ashraf-khabar.github.io/Synthetix/](https://ashraf-khabar.github.io/Synthetix/)**
+
+Build locally:
+
+```bash
+pip install -r requirements.txt
+pip install -r requirements-docs.txt
+mkdocs serve
+```
+
+Open **http://127.0.0.1:8000**. Source lives in `docs/`; CI deploys via `.github/workflows/docs.yml`.
 
 ---
 

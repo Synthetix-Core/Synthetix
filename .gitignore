@@ -21,6 +21,14 @@ data/e2e-ci/
 .pytest_cache/
 htmlcov/
 .coverage
+coverage.xml
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.cursor/
+.env
+.env.*
+
 tests/e2e-tests/node_modules/
 tests/e2e-tests/test-results/
 tests/e2e-tests/playwright-report/
@@ -30,3 +38,6 @@ tests/e2e-tests/package-lock.json
 # Accidental duplicate project copies — use repo root (app.py, frontend/, backend/)
 data_game/
 data_game_clone/
+
+# MkDocs build output
+site/

@@ -1,4 +1,4 @@
-"""Workspace profile API."""
+"""Workspace profile API — list/create/delete profiles, merge preview, scope layout."""
 
 import logging
 
@@ -25,6 +25,7 @@ bundle_import_service = BundleImportService()
 
 @workspace_bp.route("/profiles", methods=["GET"])
 def list_profiles():
+    """`GET /api/workspace/profiles` — list profiles, active name, and fixed-data-dir flag."""
     active = get_active_profile_name()
     profiles = list_workspace_profiles()
     log_action(logger, "List workspaces", count=len(profiles), active=active)
@@ -37,6 +38,7 @@ def list_profiles():
 
 @workspace_bp.route("/profiles", methods=["POST"])
 def create_profile():
+    """`POST /api/workspace/profiles` — body `{\"name\": \"qa_alice\"}`."""
     body = request.get_json(force=True) or {}
     name = (body.get("name") or "").strip()
     if not name:
@@ -60,6 +62,7 @@ def create_profile():
 
 @workspace_bp.route("/profiles/<name>", methods=["DELETE"])
 def delete_profile(name: str):
+    """`DELETE /api/workspace/profiles/<name>` — cannot delete `default` or the active profile."""
     profile = (name or "").strip()
     active = get_active_profile_name()
     if profile == "default":
@@ -96,6 +99,7 @@ def delete_profile(name: str):
 
 @workspace_bp.route("/active", methods=["GET"])
 def active_profile():
+    """`GET /api/workspace/active` — active profile name and filesystem paths."""
     paths = get_profile_paths()
     return jsonify({
         "profile": paths.profile,
@@ -107,6 +111,7 @@ def active_profile():
 
 @workspace_bp.route("/profiles/<name>/scopes", methods=["GET"])
 def list_profile_scopes(name: str):
+    """`GET /api/workspace/profiles/<name>/scopes` — list scopes in another profile."""
     try:
         profile = normalize_profile_name(name)
         paths = build_profile_paths(profile)
@@ -125,6 +130,7 @@ def list_profile_scopes(name: str):
 
 @workspace_bp.route("/merge/preview", methods=["POST"])
 def preview_workspace_merge():
+    """`POST /api/workspace/merge/preview` — stage merge from `sourceProfile` into active workspace."""
     body = request.get_json(force=True) or {}
     source_profile = (body.get("sourceProfile") or "").strip()
     scopes = body.get("scopes")
@@ -162,6 +168,7 @@ def preview_workspace_merge():
 
 @workspace_bp.route("/scope-layout", methods=["GET"])
 def get_scope_layout():
+    """`GET /api/workspace/scope-layout` — sidebar folders / order for the active workspace."""
     paths = get_profile_paths()
     service = ProjectService(database=Database(paths), paths=paths)
     layout_service = ScopeLayoutService(paths)
@@ -172,6 +179,7 @@ def get_scope_layout():
 
 @workspace_bp.route("/scope-layout", methods=["PUT"])
 def save_scope_layout():
+    """`PUT /api/workspace/scope-layout` — body `{\"layout\": {...}}`."""
     body = request.get_json(force=True) or {}
     layout = body.get("layout")
     if not isinstance(layout, dict):

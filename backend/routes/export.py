@@ -1,3 +1,5 @@
+"""HTTP routes for Excel, automation export, and team bundle import/export."""
+
 from flask import Blueprint, Response, jsonify, request
 
 import logging
@@ -20,6 +22,10 @@ bundle_import_service = BundleImportService()
 
 @export_bp.route("/excel", methods=["POST"])
 def export_excel():
+    """`POST /api/export/excel` — download a styled Excel workbook.
+
+    Body: `{\"scopes\": [\"name\", ...], \"options\": {}}`.
+    """
     body = request.get_json(force=True) or {}
     scopes = body.get("scopes") or []
     options = body.get("options") or {}
@@ -50,6 +56,7 @@ def export_excel():
 
 @export_bp.route("/excel/import", methods=["POST"])
 def import_excel():
+    """`POST /api/export/excel/import` — multipart `file` + optional `mode` (`merge`|`replace`)."""
     upload = request.files.get("file")
     if not upload:
         return jsonify({"status": "error", "message": "No Excel file uploaded."}), 400
@@ -70,6 +77,7 @@ def import_excel():
 
 @export_bp.route("/automation", methods=["POST"])
 def export_automation():
+    """`POST /api/export/automation` — automation JSON/ZIP (`format`: `json`|`zip`)."""
     body = request.get_json(force=True) or {}
     scopes = body.get("scopes") or []
     fmt = body.get("format") or "json"
@@ -99,6 +107,7 @@ def export_automation():
 
 @export_bp.route("/bundle", methods=["POST"])
 def export_bundle():
+    """`POST /api/export/bundle` — team bundle ZIP (`scopes` optional list or null = all)."""
     body = request.get_json(force=True) or {}
     scopes = body.get("scopes")
     if scopes is not None and not isinstance(scopes, list):
@@ -123,6 +132,7 @@ def export_bundle():
 
 @export_bp.route("/bundle/preview", methods=["POST"])
 def preview_bundle():
+    """`POST /api/export/bundle/preview` — multipart ZIP → diff tree + `bundleId`."""
     upload = request.files.get("file")
     if not upload:
         return jsonify({"status": "error", "message": "No bundle file uploaded."}), 400
@@ -146,6 +156,7 @@ def preview_bundle():
 
 @export_bp.route("/bundle/apply", methods=["POST"])
 def apply_bundle():
+    """`POST /api/export/bundle/apply` — body `bundleId` + `selectedIds` from preview."""
     body = request.get_json(force=True) or {}
     bundle_id = body.get("bundleId")
     selected_ids = body.get("selectedIds") or []
