@@ -15,14 +15,22 @@ jobs:
   tests:
     uses: "./.github/workflows/tests.yml"
     secrets: inherit
-    
+
+  performance:
+    needs: tests
+    uses: "./.github/workflows/performance.yml"
+    with:
+      run_load: true
+      run_stress: false
+    secrets: inherit
+
   sonar:
     needs: tests
     uses: "./.github/workflows/sonar.yml"
     secrets: inherit
 
   build-docker:
-    needs: sonar
-    if: needs.sonar.result == 'success'
+    needs: [sonar, performance]
+    if: needs.sonar.result == 'success' && needs.performance.result == 'success'
     uses: "./.github/workflows/docker.yml"
     secrets: inherit

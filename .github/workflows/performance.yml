@@ -1,0 +1,102 @@
+name: Performance tests
+
+on:
+  workflow_call:
+    inputs:
+      run_load:
+        description: Also run the k6 load test (longer than smoke)
+        type: boolean
+        default: true
+      run_stress:
+        description: Also run the k6 stress test (opt-in)
+        type: boolean
+        default: false
+
+jobs:
+  k6:
+    name: k6 performance
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install app dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install k6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg \
+            --keyserver hkp://keyserver.ubuntu.com:80 \
+            --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" \
+            | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install -y k6
+
+      - name: Start Flask (isolated data dir)
+        env:
+          QA_GRAPH_DATA_DIR: ${{ runner.temp }}/synthetix-perf-data
+          QA_GRAPH_HOST: 127.0.0.1
+          QA_GRAPH_PORT: "5000"
+          QA_GRAPH_DEBUG: "false"
+        run: |
+          mkdir -p "$QA_GRAPH_DATA_DIR"/{projects,profiles,attachments,bundle-staging}
+          nohup python app.py > "${{ runner.temp }}/flask-perf.log" 2>&1 &
+          echo $! > "${{ runner.temp }}/flask-perf.pid"
+          for i in $(seq 1 60); do
+            if curl -sf "http://127.0.0.1:5000/api/version" >/dev/null; then
+              echo "Flask is up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Flask failed to start"
+          cat "${{ runner.temp }}/flask-perf.log" || true
+          exit 1
+
+      - name: k6 smoke
+        working-directory: tests/perf-tests
+        env:
+          BASE_URL: http://127.0.0.1:5000
+          VUS: "5"
+          DURATION: 30s
+        run: k6 run smoke-test.js
+
+      - name: k6 load
+        if: ${{ inputs.run_load }}
+        working-directory: tests/perf-tests
+        env:
+          BASE_URL: http://127.0.0.1:5000
+          TARGET_VUS: "15"
+          RAMP_UP: 15s
+          HOLD: 30s
+          RAMP_DOWN: 15s
+        run: k6 run load-test.js
+
+      - name: k6 stress
+        if: ${{ inputs.run_stress }}
+        working-directory: tests/perf-tests
+        env:
+          BASE_URL: http://127.0.0.1:5000
+          TARGET_VUS: "30"
+          PEAK_VUS: "50"
+        run: k6 run stress-test.js
+
+      - name: Upload Flask log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flask-perf-log
+          path: ${{ runner.temp }}/flask-perf.log
+          retention-days: 3

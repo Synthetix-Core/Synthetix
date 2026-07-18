@@ -1,0 +1,30 @@
+{
+  "baseUrl": "http://127.0.0.1:5000",
+  "smoke": {
+    "vus": 5,
+    "duration": "30s",
+    "thresholds": {
+      "http_req_failed": "rate<0.01",
+      "http_req_duration_p95_ms": 800
+    }
+  },
+  "load": {
+    "targetVus": 20,
+    "rampUp": "20s",
+    "hold": "40s",
+    "rampDown": "20s"
+  },
+  "stress": {
+    "targetVus": 40,
+    "peakVus": 80
+  },
+  "endpoints": [
+    "GET /",
+    "GET /api/version",
+    "GET /api/projects",
+    "GET /api/projects/{name}",
+    "POST /api/projects/{name}",
+    "GET /api/workspace/profiles",
+    "POST /api/export/excel"
+  ]
+}
