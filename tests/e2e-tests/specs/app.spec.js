@@ -25,7 +25,18 @@ test.describe("Navigation", () => {
         await page.locator('a[href="settings.html"]').click();
         await expect(page).toHaveURL(/settings\.html$/);
         await expect(page.locator("#settings-form")).toBeVisible();
+        await expect(page.locator(".settings-nav")).toBeVisible();
+        await expect(page.locator('[data-settings-section="general"]')).toBeVisible();
+        // Workspace card lives in another rubrique (hidden until selected).
+        await page.locator('[data-settings-section="workspace"]').click();
         await expect(page.locator("#workspace-profile-card")).toBeVisible();
+    });
+
+    test("opens integrations rubrique", async ({ page }) => {
+        await page.goto("/settings.html#integrations");
+        await expect(page.locator("#settings-form")).toBeVisible();
+        await expect(page.locator("#integration-jira")).toBeVisible();
+        await expect(page.locator("#integration-xray")).toBeVisible();
     });
 });
 
