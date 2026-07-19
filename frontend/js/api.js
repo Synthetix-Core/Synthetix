@@ -223,11 +223,19 @@ export async function previewXrayPublish(scope) {
     });
 }
 
-export async function publishXrayScope(scope, { persistKeys = true } = {}) {
+export async function publishXrayScope(scope, { persistKeys = true, moduleSlug = "" } = {}) {
     return request("/api/xray/publish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scope, persistKeys }),
+        body: JSON.stringify({ scope, persistKeys, moduleSlug: moduleSlug || undefined }),
+    });
+}
+
+export async function syncXrayModule(scope, moduleSlug) {
+    return request("/api/xray/modules/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope, moduleSlug }),
     });
 }
 

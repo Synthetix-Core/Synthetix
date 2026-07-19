@@ -61,6 +61,7 @@ def test_xray_preview_requires_config(client, xray_ready_scope):
     response = client.post("/api/xray/preview", json={"scope": xray_ready_scope})
     assert response.status_code == 200
     data = response.get_json()
+    assert data["moduleCount"] == 1
     assert data["stepCount"] == 1
     assert data["statuses"]["PASSED"] == 1
 
@@ -76,19 +77,36 @@ def test_xray_publish_mocked_cloud(client, xray_ready_scope):
 
     with patch("backend.services.xray_service.build_xray_client") as build:
         client_mock = build.return_value
-        client_mock.import_execution.return_value = {
-            "key": "QA-999",
-            "tests": [{"key": "QA-55"}],
-        }
+        client_mock.sync_manual_test.return_value = {"key": "QA-55", "issueId": "10001"}
         response = client.post("/api/xray/publish", json={"scope": xray_ready_scope})
 
     assert response.status_code == 200
     data = response.get_json()
-    assert data["executionKey"] == "QA-999"
     assert data["testCount"] == 1
+    assert data["testKeys"]["module_a"] == "QA-55"
 
     loaded = client.get(f"/api/projects/{xray_ready_scope}").get_json()
-    assert loaded["meta"]["xray"]["lastExecutionKey"] == "QA-999"
+    assert loaded["overview"]["nodes"][0]["xrayTestKey"] == "QA-55"
+
+
+def test_xray_module_sync_mocked(client, xray_ready_scope):
+    client.put("/api/xray/config", json={
+        "enabled": True,
+        "provider": "cloud",
+        "projectKey": "QA",
+        "clientId": "cid",
+        "clientSecret": "secret",
+    })
+    with patch("backend.services.xray_service.build_xray_client") as build:
+        build.return_value.sync_manual_test.return_value = {"key": "QA-77", "issueId": "10002"}
+        response = client.post("/api/xray/modules/sync", json={
+            "scope": xray_ready_scope,
+            "moduleSlug": "module_a",
+        })
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["xrayTestKey"] == "QA-77"
+    assert body["module"] == "module_a"
 
 
 def test_xray_publish_disabled(client, xray_ready_scope):
