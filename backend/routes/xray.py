@@ -1,0 +1,91 @@
+"""HTTP routes for Xray / Jira Cloud + Data Center integration."""
+
+from __future__ import annotations
+
+import logging
+
+from flask import Blueprint, jsonify, request
+
+from backend.logging_config import log_action
+from backend.services.xray_clients import XrayApiError
+from backend.services.xray_service import XrayService
+
+xray_bp = Blueprint("xray", __name__, url_prefix="/api/xray")
+logger = logging.getLogger("data_game")
+xray_service = XrayService()
+
+
+@xray_bp.route("/config", methods=["GET"])
+def get_config():
+    """`GET /api/xray/config` — public Xray settings (secrets masked)."""
+    return jsonify(xray_service.get_config())
+
+
+@xray_bp.route("/config", methods=["PUT"])
+def put_config():
+    """`PUT /api/xray/config` — save Xray connection settings for this workspace."""
+    body = request.get_json(force=True) or {}
+    try:
+        config = xray_service.update_config(body)
+        return jsonify({"status": "success", "config": config})
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 500
+
+
+@xray_bp.route("/test-connection", methods=["POST"])
+def test_connection():
+    """`POST /api/xray/test-connection` — authenticate against Cloud or Jira DC."""
+    try:
+        result = xray_service.test_connection()
+        return jsonify({"status": "success", **result})
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except XrayApiError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 502
+    except Exception as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 500
+
+
+@xray_bp.route("/preview", methods=["POST"])
+def preview_publish():
+    """`POST /api/xray/preview` — body `{\"scope\": \"name\"}` — dry-run publish summary."""
+    body = request.get_json(force=True) or {}
+    scope = (body.get("scope") or "").strip()
+    if not scope:
+        return jsonify({"status": "error", "message": "scope is required."}), 400
+    try:
+        preview = xray_service.preview(scope)
+        return jsonify({"status": "success", **preview})
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except OSError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 500
+    except Exception as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 500
+
+
+@xray_bp.route("/publish", methods=["POST"])
+def publish_scope():
+    """`POST /api/xray/publish` — publish scope step statuses to an Xray Test Execution.
+
+    Body: `{\"scope\": \"name\", \"persistKeys\": true}`.
+    """
+    body = request.get_json(force=True) or {}
+    scope = (body.get("scope") or "").strip()
+    if not scope:
+        return jsonify({"status": "error", "message": "scope is required."}), 400
+    persist_keys = body.get("persistKeys", True)
+    try:
+        result = xray_service.publish(scope, persist_keys=bool(persist_keys))
+        log_action(logger, "Xray publish API", scope=scope, execution=result.get("executionKey"))
+        return jsonify(result)
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except XrayApiError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 502
+    except OSError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 500
+    except Exception as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 500

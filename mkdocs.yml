@@ -138,6 +138,7 @@ nav:
       - REST API: integration/rest-api.md
       - Workspaces: integration/workspaces.md
       - Bundles & Excel: integration/bundles-excel.md
+      - Xray / Jira: integration/xray-jira.md
   - API reference:
       - Overview: reference/index.md
       - Config: reference/config.md

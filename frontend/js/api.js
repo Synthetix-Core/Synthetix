@@ -198,3 +198,55 @@ export async function createBackup() {
 export function backupDownloadUrl(filename) {
     return `/api/backup/download/${encodeURIComponent(filename)}`;
 }
+
+export async function fetchXrayConfig() {
+    return request("/api/xray/config");
+}
+
+export async function saveXrayConfig(payload) {
+    return request("/api/xray/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function testXrayConnection() {
+    return request("/api/xray/test-connection", { method: "POST" });
+}
+
+export async function previewXrayPublish(scope) {
+    return request("/api/xray/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope }),
+    });
+}
+
+export async function publishXrayScope(scope, { persistKeys = true } = {}) {
+    return request("/api/xray/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope, persistKeys }),
+    });
+}
+
+export async function fetchJiraConfig() {
+    return request("/api/jira/config");
+}
+
+export async function saveJiraConfig(payload) {
+    return request("/api/jira/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function testJiraConnection() {
+    return request("/api/jira/test-connection", { method: "POST" });
+}
+
+export async function lookupJiraIssue(issueKey) {
+    return request(`/api/jira/issues/${encodeURIComponent(issueKey)}`);
+}

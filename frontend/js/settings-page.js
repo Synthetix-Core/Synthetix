@@ -1,4 +1,4 @@
-import { createWorkspaceProfile, deleteWorkspaceProfile, fetchWorkspaceProfiles, fetchBackups, createBackup, backupDownloadUrl } from "./api.js";
+import { createWorkspaceProfile, deleteWorkspaceProfile, fetchWorkspaceProfiles, fetchBackups, createBackup, backupDownloadUrl, fetchXrayConfig, saveXrayConfig, testXrayConnection, fetchJiraConfig, saveJiraConfig, testJiraConnection, lookupJiraIssue } from "./api.js";
 import { buildDependencyOptionsHtml } from "./edge-meta.js";
 import {
     formatWorkspaceProfileLabel,
@@ -332,6 +332,306 @@ async function initBackupSettings() {
     await renderBackupList();
 }
 
+function setXrayStatus(message, isError = false) {
+    const el = document.getElementById("xray-status");
+    if (!el) {
+        return;
+    }
+    el.textContent = message || "";
+    el.classList.toggle("settings-error", Boolean(isError && message));
+}
+
+function setJiraStatus(message, isError = false) {
+    const el = document.getElementById("jira-status");
+    if (!el) {
+        return;
+    }
+    el.textContent = message || "";
+    el.classList.toggle("settings-error", Boolean(isError && message));
+}
+
+function syncXrayProviderFields() {
+    const provider = document.getElementById("xray-provider")?.value || "cloud";
+    document.getElementById("xray-cloud-fields")?.classList.toggle("hidden", provider !== "cloud");
+    document.getElementById("xray-dc-fields")?.classList.toggle("hidden", provider !== "datacenter");
+    const useJira = document.getElementById("xray-use-jira")?.checked !== false;
+    document.getElementById("xray-dc-override")?.classList.toggle("hidden", provider !== "datacenter" || useJira);
+}
+
+function readXrayForm() {
+    return {
+        enabled: Boolean(document.getElementById("xray-enabled")?.checked),
+        provider: document.getElementById("xray-provider")?.value || "cloud",
+        projectKey: document.getElementById("xray-project-key")?.value || "",
+        testPlanKey: document.getElementById("xray-test-plan-key")?.value || "",
+        summaryPrefix: document.getElementById("xray-summary-prefix")?.value || "Synthetix",
+        useJiraConnection: Boolean(document.getElementById("xray-use-jira")?.checked),
+        cloudBaseUrl: document.getElementById("xray-cloud-base-url")?.value || "",
+        clientId: document.getElementById("xray-client-id")?.value || "",
+        clientSecret: document.getElementById("xray-client-secret")?.value || "",
+        jiraBaseUrl: document.getElementById("xray-jira-base-url")?.value || "",
+        authType: document.getElementById("xray-auth-type")?.value || "token",
+        username: document.getElementById("xray-username")?.value || "",
+        apiToken: document.getElementById("xray-api-token")?.value || "",
+        verifySsl: Boolean(document.getElementById("xray-verify-ssl")?.checked),
+    };
+}
+
+function fillXrayForm(config) {
+    const setVal = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.value = value ?? "";
+        }
+    };
+    const enabled = document.getElementById("xray-enabled");
+    if (enabled) {
+        enabled.checked = Boolean(config.enabled);
+    }
+    setVal("xray-provider", config.provider || "cloud");
+    setVal("xray-project-key", config.projectKey || "");
+    setVal("xray-test-plan-key", config.testPlanKey || "");
+    setVal("xray-summary-prefix", config.summaryPrefix || "Synthetix");
+    setVal("xray-cloud-base-url", config.cloudBaseUrl || "https://xray.cloud.getxray.app/api/v2");
+    setVal("xray-client-id", config.clientId || "");
+    setVal("xray-client-secret", "");
+    setVal("xray-jira-base-url", config.jiraBaseUrl || "");
+    setVal("xray-auth-type", config.authType || "token");
+    setVal("xray-username", config.username || "");
+    setVal("xray-api-token", "");
+    const useJira = document.getElementById("xray-use-jira");
+    if (useJira) {
+        useJira.checked = config.useJiraConnection !== false;
+    }
+    const verify = document.getElementById("xray-verify-ssl");
+    if (verify) {
+        verify.checked = config.verifySsl !== false;
+    }
+    syncXrayProviderFields();
+}
+
+function readJiraForm() {
+    return {
+        enabled: Boolean(document.getElementById("jira-enabled")?.checked),
+        provider: document.getElementById("jira-provider")?.value || "cloud",
+        baseUrl: document.getElementById("jira-base-url")?.value || "",
+        projectKey: document.getElementById("jira-project-key")?.value || "",
+        authType: document.getElementById("jira-auth-type")?.value || "basic",
+        username: document.getElementById("jira-username")?.value || "",
+        apiToken: document.getElementById("jira-api-token")?.value || "",
+        verifySsl: Boolean(document.getElementById("jira-verify-ssl")?.checked),
+    };
+}
+
+function fillJiraForm(config) {
+    const setVal = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.value = value ?? "";
+        }
+    };
+    const enabled = document.getElementById("jira-enabled");
+    if (enabled) {
+        enabled.checked = Boolean(config.enabled);
+    }
+    setVal("jira-provider", config.provider || "cloud");
+    setVal("jira-base-url", config.baseUrl || "");
+    setVal("jira-project-key", config.projectKey || "");
+    setVal("jira-auth-type", config.authType || "basic");
+    setVal("jira-username", config.username || "");
+    setVal("jira-api-token", "");
+    const verify = document.getElementById("jira-verify-ssl");
+    if (verify) {
+        verify.checked = config.verifySsl !== false;
+    }
+}
+
+async function initJiraSettings() {
+    const card = document.getElementById("jira-card");
+    if (!card) {
+        return;
+    }
+
+    try {
+        const config = await fetchJiraConfig();
+        fillJiraForm(config);
+        setJiraStatus(
+            config.enabled
+                ? `Loaded (${config.provider || "cloud"} · ${config.baseUrl || "no URL"})`
+                : "Loaded — integration disabled.",
+        );
+    } catch (error) {
+        setJiraStatus(error.message || "Could not load Jira settings.", true);
+    }
+
+    document.getElementById("btn-jira-save")?.addEventListener("click", async () => {
+        const btn = document.getElementById("btn-jira-save");
+        if (btn) {
+            btn.disabled = true;
+        }
+        try {
+            const result = await saveJiraConfig(readJiraForm());
+            fillJiraForm(result.config || result);
+            setJiraStatus("Jira settings saved.");
+            document.getElementById("settings-toast")?.classList.remove("hidden");
+            setTimeout(() => document.getElementById("settings-toast")?.classList.add("hidden"), 2000);
+        } catch (error) {
+            setJiraStatus(error.message || "Save failed.", true);
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+            }
+        }
+    });
+
+    document.getElementById("btn-jira-test")?.addEventListener("click", async () => {
+        const btn = document.getElementById("btn-jira-test");
+        if (btn) {
+            btn.disabled = true;
+        }
+        setJiraStatus("Testing connection…");
+        try {
+            await saveJiraConfig(readJiraForm());
+            const result = await testJiraConnection();
+            setJiraStatus(result.message || "Connection OK.");
+        } catch (error) {
+            setJiraStatus(error.message || "Connection failed.", true);
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+            }
+        }
+    });
+
+    document.getElementById("btn-jira-lookup")?.addEventListener("click", async () => {
+        const key = document.getElementById("jira-lookup-key")?.value?.trim();
+        if (!key) {
+            setJiraStatus("Enter an issue key (e.g. QA-12).", true);
+            return;
+        }
+        setJiraStatus(`Looking up ${key}…`);
+        try {
+            const result = await lookupJiraIssue(key);
+            const issue = result.issue || {};
+            const link = issue.browseUrl
+                ? ` — <a href="${issue.browseUrl}" target="_blank" rel="noopener">${issue.key}</a>`
+                : "";
+            const el = document.getElementById("jira-status");
+            if (el) {
+                el.classList.remove("settings-error");
+                el.innerHTML = `${issue.key}: ${issue.summary || "(no summary)"} (${issue.status || "—"}${issue.issueType ? ` · ${issue.issueType}` : ""})${link}`;
+            }
+        } catch (error) {
+            setJiraStatus(error.message || "Lookup failed.", true);
+        }
+    });
+}
+
+async function initXraySettings() {
+    const card = document.getElementById("xray-card");
+    if (!card) {
+        return;
+    }
+
+    document.getElementById("xray-provider")?.addEventListener("change", syncXrayProviderFields);
+    document.getElementById("xray-use-jira")?.addEventListener("change", syncXrayProviderFields);
+
+    try {
+        const config = await fetchXrayConfig();
+        fillXrayForm(config);
+        setXrayStatus(
+            config.enabled
+                ? `Loaded (${config.provider || "cloud"} · project ${config.projectKey || "—"})`
+                : "Loaded — integration disabled.",
+        );
+    } catch (error) {
+        setXrayStatus(error.message || "Could not load Xray settings.", true);
+    }
+
+    document.getElementById("btn-xray-save")?.addEventListener("click", async () => {
+        const btn = document.getElementById("btn-xray-save");
+        if (btn) {
+            btn.disabled = true;
+        }
+        try {
+            const result = await saveXrayConfig(readXrayForm());
+            fillXrayForm(result.config || result);
+            setXrayStatus("Xray settings saved.");
+            document.getElementById("settings-toast")?.classList.remove("hidden");
+            setTimeout(() => document.getElementById("settings-toast")?.classList.add("hidden"), 2000);
+        } catch (error) {
+            setXrayStatus(error.message || "Save failed.", true);
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+            }
+        }
+    });
+
+    document.getElementById("btn-xray-test")?.addEventListener("click", async () => {
+        const btn = document.getElementById("btn-xray-test");
+        if (btn) {
+            btn.disabled = true;
+        }
+        setXrayStatus("Testing connection…");
+        try {
+            await saveXrayConfig(readXrayForm());
+            const result = await testXrayConnection();
+            setXrayStatus(result.message || "Connection OK.");
+        } catch (error) {
+            setXrayStatus(error.message || "Connection failed.", true);
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+            }
+        }
+    });
+}
+
+function initSettingsSections() {
+    const navItems = [...document.querySelectorAll("[data-settings-section]")];
+    const panels = [...document.querySelectorAll("[data-settings-panel]")];
+    if (!navItems.length || !panels.length) {
+        return;
+    }
+
+    function showSection(id) {
+        navItems.forEach((item) => {
+            item.classList.toggle("active", item.dataset.settingsSection === id);
+        });
+        panels.forEach((panel) => {
+            panel.classList.toggle("hidden", panel.dataset.settingsPanel !== id);
+        });
+        try {
+            localStorage.setItem("qa-settings-section", id);
+        } catch (_) {
+            /* ignore */
+        }
+        if (id === "integrations") {
+            document.getElementById("integration-jira")?.setAttribute("open", "");
+        }
+    }
+
+    navItems.forEach((item) => {
+        item.addEventListener("click", () => showSection(item.dataset.settingsSection));
+    });
+
+    let initial = "general";
+    try {
+        const stored = localStorage.getItem("qa-settings-section");
+        if (stored && navItems.some((item) => item.dataset.settingsSection === stored)) {
+            initial = stored;
+        }
+    } catch (_) {
+        /* ignore */
+    }
+    const hash = (window.location.hash || "").replace(/^#/, "");
+    if (hash && navItems.some((item) => item.dataset.settingsSection === hash)) {
+        initial = hash;
+    }
+    showSection(initial);
+}
+
 function initLanguageSettings() {
     const select = document.getElementById("settings-locale");
     if (!select) {
@@ -365,6 +665,9 @@ async function bootstrapSettingsPage() {
     bindLayoutSettings();
     initWorkspaceProfileSettings();
     initBackupSettings();
+    initJiraSettings();
+    initXraySettings();
+    initSettingsSections();
     window.addEventListener("localechange", () => {
         applyI18nToDocument();
         initDependencySelect();
