@@ -603,6 +603,14 @@ export class GraphManager {
                         label: target.label || "",
                     })) : [];
                 }
+                const jiraKey = (node.jiraIssueKey || "").trim();
+                if (jiraKey) {
+                    base.jiraIssueKey = jiraKey;
+                }
+                const xrayKey = (node.xrayTestKey || "").trim();
+                if (xrayKey) {
+                    base.xrayTestKey = xrayKey;
+                }
                 return base;
             }),
             edges: dedupeDirectedEdges(

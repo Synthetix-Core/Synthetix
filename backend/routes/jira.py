@@ -44,6 +44,22 @@ def test_connection():
         return jsonify({"status": "error", "message": str(exc)}), 500
 
 
+@jira_bp.route("/issues/sync", methods=["POST"])
+def sync_issue():
+    """`POST /api/jira/issues/sync` — create if unlinked, update if ``jiraIssueKey`` is set."""
+    body = request.get_json(force=True) or {}
+    try:
+        result = jira_service.sync_issue_from_node(body)
+        return jsonify({"status": "success", **result})
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except XrayApiError as exc:
+        code = 404 if exc.status_code == 404 else 502
+        return jsonify({"status": "error", "message": str(exc)}), code
+    except Exception as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 500
+
+
 @jira_bp.route("/issues/<issue_key>", methods=["GET"])
 def get_issue(issue_key: str):
     """`GET /api/jira/issues/<key>` — resolve an issue (summary, status, browse URL)."""
@@ -53,7 +69,7 @@ def get_issue(issue_key: str):
     except ValueError as exc:
         return jsonify({"status": "error", "message": str(exc)}), 400
     except XrayApiError as exc:
-        code = 404 if exc.status_code == 404 else 502
+        code = 404 if getattr(exc, "status_code", None) == 404 else 502
         return jsonify({"status": "error", "message": str(exc)}), code
     except Exception as exc:
         return jsonify({"status": "error", "message": str(exc)}), 500

@@ -607,9 +607,6 @@ function initSettingsSections() {
         } catch (_) {
             /* ignore */
         }
-        if (id === "integrations") {
-            document.getElementById("integration-jira")?.setAttribute("open", "");
-        }
     }
 
     navItems.forEach((item) => {

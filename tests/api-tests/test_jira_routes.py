@@ -85,3 +85,81 @@ def test_jira_disabled_blocks_connection(client):
     response = client.post("/api/jira/test-connection")
     assert response.status_code == 400
     assert "disabled" in response.get_json()["message"].lower()
+
+
+def _enable_jira(client):
+    client.put("/api/jira/config", json={
+        "enabled": True,
+        "provider": "cloud",
+        "baseUrl": "https://example.atlassian.net",
+        "projectKey": "QA",
+        "authType": "basic",
+        "username": "user@example.com",
+        "apiToken": "token",
+    })
+
+
+def test_jira_sync_creates_when_unlinked(client):
+    _enable_jira(client)
+    with patch("backend.services.jira_service.JiraClient") as cls:
+        cls.return_value.create_issue.return_value = {
+            "key": "QA-100",
+            "summary": "Login step",
+            "status": "Open",
+            "issueType": "Task",
+            "projectKey": "QA",
+            "browseUrl": "https://example.atlassian.net/browse/QA-100",
+        }
+        response = client.post("/api/jira/issues/sync", json={
+            "label": "Login step",
+            "notes": "Check redirect",
+            "type": "step",
+            "tags": ["smoke"],
+            "scope": "demo",
+            "nodeId": "n1",
+        })
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["action"] == "created"
+    assert body["jiraIssueKey"] == "QA-100"
+    cls.return_value.create_issue.assert_called_once()
+    cls.return_value.update_issue.assert_not_called()
+
+
+def test_jira_sync_updates_when_linked(client):
+    _enable_jira(client)
+    with patch("backend.services.jira_service.JiraClient") as cls:
+        cls.return_value.update_issue.return_value = {
+            "key": "QA-12",
+            "summary": "Login step v2",
+            "status": "Open",
+            "issueType": "Task",
+            "projectKey": "QA",
+            "browseUrl": "https://example.atlassian.net/browse/QA-12",
+        }
+        response = client.post("/api/jira/issues/sync", json={
+            "label": "Login step v2",
+            "notes": "Updated notes",
+            "jiraIssueKey": "QA-12",
+        })
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["action"] == "updated"
+    assert body["jiraIssueKey"] == "QA-12"
+    cls.return_value.update_issue.assert_called_once()
+    cls.return_value.create_issue.assert_not_called()
+
+
+def test_jira_sync_requires_project_key_to_create(client):
+    client.put("/api/jira/config", json={
+        "enabled": True,
+        "provider": "cloud",
+        "baseUrl": "https://example.atlassian.net",
+        "projectKey": "",
+        "authType": "basic",
+        "username": "user@example.com",
+        "apiToken": "token",
+    })
+    response = client.post("/api/jira/issues/sync", json={"label": "No project"})
+    assert response.status_code == 400
+    assert "project key" in response.get_json()["message"].lower()
