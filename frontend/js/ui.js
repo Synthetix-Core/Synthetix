@@ -381,6 +381,9 @@ export function showPromptDialog({
             }
         }
         const input = overlay.querySelector("#prompt-input");
+        const select = overlay.querySelector("#prompt-select");
+        input?.classList.remove("hidden");
+        select?.classList.add("hidden");
         input.value = defaultValue;
         input.placeholder = placeholder;
 
@@ -414,6 +417,99 @@ export function showPromptDialog({
             input.focus();
             input.select();
         }, 50);
+    });
+}
+
+export function showSelectDialog({
+    title = "Choose an option",
+    label = "",
+    hint = "",
+    options = [],
+    defaultValue = "",
+    confirmLabel = "OK",
+    cancelLabel = "Cancel",
+    icon = "icon-list",
+} = {}) {
+    return new Promise((resolve) => {
+        const overlay = document.getElementById("prompt-overlay");
+        if (!overlay) {
+            resolve(null);
+            return;
+        }
+
+        const list = Array.isArray(options) ? options : [];
+        if (!list.length) {
+            resolve(null);
+            return;
+        }
+
+        overlay.querySelector("#prompt-title").innerHTML = `<i class="${icon}"></i> ${title}`;
+        const labelEl = overlay.querySelector("#prompt-label");
+        if (labelEl) {
+            labelEl.textContent = label || "Option";
+            labelEl.setAttribute("for", "prompt-select");
+        }
+        const hintEl = overlay.querySelector("#prompt-hint");
+        if (hintEl) {
+            if (hint) {
+                hintEl.textContent = hint;
+                hintEl.classList.remove("hidden");
+            } else {
+                hintEl.textContent = "";
+                hintEl.classList.add("hidden");
+            }
+        }
+
+        const input = overlay.querySelector("#prompt-input");
+        const select = overlay.querySelector("#prompt-select");
+        if (!select) {
+            resolve(null);
+            return;
+        }
+        input?.classList.add("hidden");
+        select.classList.remove("hidden");
+        const preferred = String(defaultValue || list[0]?.value || list[0]?.id || "");
+        select.innerHTML = list.map((opt) => {
+            const value = String(opt?.value ?? opt?.id ?? "");
+            const text = String(opt?.label ?? opt?.name ?? value);
+            const selected = value === preferred ? " selected" : "";
+            const safeValue = value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+            const safeText = text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+            return `<option value="${safeValue}"${selected}>${safeText}</option>`;
+        }).join("");
+
+        overlay.querySelector("[data-prompt-ok]").textContent = confirmLabel;
+        overlay.querySelector("[data-prompt-cancel]").textContent = cancelLabel;
+
+        const finish = (value) => {
+            overlay.classList.add("hidden");
+            select.onkeydown = null;
+            input?.classList.remove("hidden");
+            select.classList.add("hidden");
+            if (labelEl) {
+                labelEl.setAttribute("for", "prompt-input");
+            }
+            resolve(value);
+        };
+
+        overlay.classList.remove("hidden");
+        overlay.querySelector("[data-prompt-ok]").onclick = () => finish(select.value);
+        overlay.querySelector("[data-prompt-cancel]").onclick = () => finish(null);
+        overlay.querySelector("[data-prompt-close]").onclick = () => finish(null);
+        bindOverlayClose(overlay, () => finish(null));
+
+        select.onkeydown = (event) => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                finish(select.value);
+            }
+            if (event.key === "Escape") {
+                event.preventDefault();
+                finish(null);
+            }
+        };
+
+        setTimeout(() => select.focus(), 50);
     });
 }
 

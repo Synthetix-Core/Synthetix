@@ -2207,6 +2207,60 @@ body[data-node-editor="popup"] #details-panel {
     margin-top: 2px;
 }
 
+.sync-kind-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.sync-kind-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.sync-kind-pill i {
+    font-size: 0.78rem;
+}
+
+.sync-kind-pill:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    color: var(--text-primary);
+}
+
+.sync-kind-pill.active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    color: var(--accent-text);
+}
+
+.sync-kind-pill.is-disabled,
+.sync-kind-pill:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.sync-kind-hint {
+    margin: 0;
+    font-size: 0.7rem;
+    line-height: 1.35;
+    color: var(--text-muted);
+}
+
+#prompt-select {
+    width: 100%;
+    margin-top: 0;
+}
+
 .integrations-upload-card {
     display: flex;
     flex-direction: column;
@@ -2296,9 +2350,15 @@ body[data-node-editor="popup"] #details-panel {
 
 .jira-linked-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     min-height: 0;
+}
+
+#jira-linked-row.hidden,
+#xray-linked-row.hidden {
+    display: none !important;
 }
 
 .jira-linked-chip {
@@ -2343,16 +2403,19 @@ body[data-node-editor="popup"] #details-panel {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
+    gap: 3px;
+    min-width: 20px;
     height: 20px;
     margin: 0;
-    padding: 0;
+    padding: 0 6px;
     border: none;
     border-radius: 999px;
     background: transparent;
     color: var(--text-muted);
     cursor: pointer;
     flex-shrink: 0;
+    font-size: 0.68rem;
+    font-weight: 650;
 }
 
 .btn-integration-unlink:hover {
@@ -2362,6 +2425,10 @@ body[data-node-editor="popup"] #details-panel {
 
 .btn-integration-unlink i {
     font-size: 0.72rem;
+    line-height: 1;
+}
+
+.btn-integration-unlink-label {
     line-height: 1;
 }
 

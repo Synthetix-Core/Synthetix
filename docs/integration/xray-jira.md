@@ -4,58 +4,54 @@ Synthetix exposes **two separate integrations** under Settings → Integrations:
 
 | Integration | Purpose |
 |-------------|---------|
-| **Jira** | Connect to Jira Cloud/DC, resolve issue keys, browse URLs |
-| **Xray** | Publish scopes to Xray Test Executions (Cloud API keys or Raven on DC) |
+| **Jira** | Create / update issues from steps & modules; link related tickets |
+| **Xray** | One **Manual Test per module** (all steps, data, dependencies inside) |
 
-They do **not** replace each other. Synthetix remains a design / structure tool; Jira is for issue linking, Xray for test-management sync.
+They do **not** replace each other. Use the **Sync** card in the Edit panel (not Import / Export).
 
 ## Jira
 
-Config file: `{data_dir}/integrations/jira.json`
+Config: `{data_dir}/integrations/jira.json`
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET/PUT | `/api/jira/config` | Settings (secrets masked on GET) |
+| GET/PUT | `/api/jira/config` | Settings |
 | POST | `/api/jira/test-connection` | Auth check |
-| GET | `/api/jira/issues/<key>` | Resolve issue summary / browse URL |
-| POST | `/api/jira/issues/sync` | Create issue if unlinked; update if `jiraIssueKey` is set |
+| GET | `/api/jira/issues/<key>` | Lookup |
+| POST | `/api/jira/issues/sync` | Create if unlinked; update if `jiraIssueKey` set |
 
-Env overrides: `QA_GRAPH_JIRA_ENABLED`, `QA_GRAPH_JIRA_BASE_URL`, `QA_GRAPH_JIRA_USERNAME` / `QA_GRAPH_JIRA_EMAIL`, `QA_GRAPH_JIRA_API_TOKEN`, `QA_GRAPH_JIRA_PROVIDER`, …
-
-Cloud auth is typically **email + API token** (basic). DC often uses a **PAT** (Bearer).
-
-### Link steps & modules
-
-In the Edit panel, the **Jira** block can:
-
-1. **Create** a ticket from the current step/module (summary = name, description = notes/scope + metadata). The returned key is stored as `jiraIssueKey` on the node.
-2. **Update** that ticket when the node is already linked and you click sync again (after editing name/notes).
-3. **Link** an existing key (lookup + store) or **Unlink** locally without deleting the Jira issue.
-
-Requires Jira enabled, valid credentials, and a **project key** for create.
+**Sync card → Jira Upload / Update** stores `jiraIssueKey` on the node. Description includes overview, details, test data, dependencies, and related issue keys. Related tickets in the same scope are linked with Jira **Relates**.
 
 ## Xray
 
-Config file: `{data_dir}/integrations/xray.json`
+Config: `{data_dir}/integrations/xray.json`
 
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET/PUT | `/api/xray/config` | Settings |
 | POST | `/api/xray/test-connection` | Auth check |
-| POST | `/api/xray/preview` | Dry-run publish summary |
-| POST | `/api/xray/publish` | Import execution |
+| POST | `/api/xray/modules/sync` | Create/update **one module** as one Xray Test |
+| POST | `/api/xray/publish` | Optional: publish all modules in a scope |
 
-- **Cloud**: Xray API Key (`clientId` / `clientSecret`)
-- **Data Center**: by default **reuses the Jira integration** connection (`useJiraConnection: true`). You can override with dedicated Raven credentials.
-
-Env: `QA_GRAPH_XRAY_*` (see previous docs), plus `QA_GRAPH_XRAY_USE_JIRA`.
-
-UI publish: Import / Export → **Xray** tab.
-
-## Mapping reminder
+### Mapping (important)
 
 | Synthetix | Xray |
 |-----------|------|
-| Step without `xrayTestKey` | Created via `testInfo` |
-| Step with `xrayTestKey` | Linked Test |
-| `meta.xray` | Last execution metadata |
+| **1 module** (N steps) | **1 Manual Test** with N Manual steps |
+| Step data / notes / deps | Inside each Manual step (`action` / `data` / `result`) |
+| Module `xrayTestKey` | Reused on Update (no duplicate Tests) |
+
+A module with 96 steps → **1** Xray Test (96 steps inside), not 96 tickets.
+
+### How to use
+
+1. Settings → Xray → enable, **project key** = `XSP` (not `XSP-11`), API keys → Test connection  
+2. Open a **module** (or a step inside it)  
+3. Sync → **Xray Upload** (first time) or **Update** (if already linked)  
+4. Key is stored on the module (`overview` node + `subProjects[slug].meta`)
+
+Import / Export no longer contains an Xray tab.
+
+### Test Plan key
+
+Optional field for a Test Plan issue (e.g. `XSP-11`). Never put that value in **Project key**.

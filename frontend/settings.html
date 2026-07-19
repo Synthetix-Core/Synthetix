@@ -319,11 +319,12 @@
                                     </label>
                                     <label class="settings-field" for="xray-project-key">
                                         <span>Project key</span>
-                                        <input id="xray-project-key" type="text" autocomplete="off" placeholder="e.g. QA" maxlength="32">
+                                        <input id="xray-project-key" type="text" autocomplete="off" placeholder="e.g. XSP or QA (not XSP-11)" maxlength="32">
+                                        <span class="settings-field-hint">Jira project key only — letters before the dash. Issue keys like XSP-11 go in Test Plan (optional).</span>
                                     </label>
                                     <label class="settings-field" for="xray-test-plan-key">
                                         <span>Test Plan key (optional)</span>
-                                        <input id="xray-test-plan-key" type="text" autocomplete="off" placeholder="e.g. QA-100" maxlength="64">
+                                        <input id="xray-test-plan-key" type="text" autocomplete="off" placeholder="e.g. XSP-11" maxlength="64">
                                     </label>
                                     <label class="settings-field" for="xray-summary-prefix">
                                         <span>Execution summary prefix</span>

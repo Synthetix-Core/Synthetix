@@ -346,6 +346,18 @@
                         <label><i class="icon-share-2"></i> Sync</label>
                     </div>
                     <div class="integrations-upload-card">
+                        <div id="sync-kind-pills" class="sync-kind-pills" role="radiogroup" aria-label="Issue type to create">
+                            <button type="button" class="sync-kind-pill active" data-sync-kind="story" title="Jira Story with full details">
+                                <i class="icon-file-text"></i> Story
+                            </button>
+                            <button type="button" class="sync-kind-pill" data-sync-kind="test" title="Xray Manual Test with all steps and data">
+                                <i class="icon-list-ordered"></i> Test
+                            </button>
+                            <button type="button" class="sync-kind-pill" data-sync-kind="bug" title="Jira Bug — pick the failing step">
+                                <i class="icon-alert-triangle"></i> Bug
+                            </button>
+                        </div>
+                        <p id="sync-kind-hint" class="sync-kind-hint">Story: full module/step details in the Jira description.</p>
                         <div class="integrations-upload-row">
                             <button type="button" id="btn-jira-sync" class="btn-integration-upload hidden" title="Create or update this item in Jira">
                                 <span class="btn-integration-logo">
@@ -356,30 +368,50 @@
                                     <span id="btn-jira-sync-label" class="btn-integration-action">Upload</span>
                                 </span>
                             </button>
-                            <button type="button" id="btn-xray-upload" class="btn-integration-upload hidden" title="Publish this scope to Xray">
+                            <button type="button" id="btn-xray-upload" class="btn-integration-upload hidden" title="Upload or update this module as one Xray Test (all steps inside)">
                                 <span class="btn-integration-logo">
                                     <img src="assets/integrations/xray.png" alt="" width="20" height="20">
                                 </span>
                                 <span class="btn-integration-copy">
                                     <span class="btn-integration-name">Xray</span>
-                                    <span class="btn-integration-action">Publish</span>
+                                    <span id="btn-xray-sync-label" class="btn-integration-action">Upload</span>
                                 </span>
                             </button>
                         </div>
-                        <div id="jira-linked-row" class="jira-linked-row hidden">
+                        <div id="integration-linked-chips" class="jira-linked-row">
+                        <div id="jira-linked-row" class="hidden">
                             <span class="jira-linked-chip">
                                 <img src="assets/integrations/jira.png" alt="" width="14" height="14">
                                 <a id="jira-browse-link" class="jira-browse-link" href="#" target="_blank" rel="noopener noreferrer"></a>
-                                <button type="button" id="btn-jira-unlink" class="btn-integration-unlink" title="Remove local Jira link" aria-label="Unlink">
+                                <button type="button" id="btn-jira-unlink" class="btn-integration-unlink" title="Remove local Jira link" aria-label="Unlink Jira">
                                     <i class="icon-x"></i>
+                                    <span class="btn-integration-unlink-label">Unlink</span>
                                 </button>
                             </span>
                         </div>
+                        <div id="xray-linked-row" class="hidden">
+                            <span class="jira-linked-chip">
+                                <img src="assets/integrations/xray.png" alt="" width="14" height="14">
+                                <a id="xray-linked-key" class="jira-browse-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+                                <button type="button" id="btn-xray-unlink" class="btn-integration-unlink" title="Remove local Xray link" aria-label="Unlink Xray">
+                                    <i class="icon-x"></i>
+                                    <span class="btn-integration-unlink-label">Unlink</span>
+                                </button>
+                            </span>
+                        </div>
+                        </div>
                         <details id="jira-link-existing" class="jira-link-existing hidden">
-                            <summary>Link existing issue…</summary>
+                            <summary>Link existing Jira issue…</summary>
                             <div class="jira-link-row">
                                 <input id="jira-issue-key" type="text" autocomplete="off" placeholder="PROJ-12" spellcheck="false">
                                 <button type="button" id="btn-jira-link" class="btn btn-ghost btn-sm">Link</button>
+                            </div>
+                        </details>
+                        <details id="xray-link-existing" class="jira-link-existing hidden">
+                            <summary>Link existing Xray Test…</summary>
+                            <div class="jira-link-row">
+                                <input id="xray-test-key" type="text" autocomplete="off" placeholder="PROJ-55" spellcheck="false">
+                                <button type="button" id="btn-xray-link" class="btn btn-ghost btn-sm">Link</button>
                             </div>
                         </details>
                         <p id="jira-link-hint" class="jira-link-hint"></p>
@@ -429,7 +461,11 @@
             <div id="edge-cross-module-panel" class="meta-card hidden">
                 <label><i class="icon-log-out"></i> Cross-module exit link</label>
                 <p id="edge-cross-module-text" class="edge-cross-module-text"></p>
-                <p class="export-section-hint">Generated from a <strong>Module exit</strong> step inside a module. Edit the exit node in that module to change targets.</p>
+                <p class="export-section-hint">Generated from a <strong>Module exit</strong> step. Deleting removes that exit target.</p>
+                <button id="btn-delete-cross-module-edge" type="button" class="btn btn-danger-soft btn-block">
+                    <i class="icon-trash-2"></i>
+                    <span>Delete this link</span>
+                </button>
             </div>
             <div id="edge-normal-panel" class="meta-card">
                 <label><i class="icon-link-2"></i> Step dependency</label>
@@ -561,6 +597,7 @@
                 <div class="field">
                     <label id="prompt-label" for="prompt-input">Name</label>
                     <input id="prompt-input" type="text" autocomplete="off">
+                    <select id="prompt-select" class="hidden"></select>
                     <small id="prompt-hint" class="field-hint hidden"></small>
                 </div>
             </div>
@@ -622,7 +659,7 @@
             <header class="modal-header modal-header-lg">
                 <div>
                     <h3 id="export-title"><i class="icon-share-2"></i> Import / Export</h3>
-                    <p class="modal-lead">Export test scopes to Excel, import team bundles, merge workspaces, or publish to Xray.</p>
+                    <p class="modal-lead">Export test scopes to Excel, import team bundles, or merge workspaces.</p>
                 </div>
                 <button id="export-close" type="button" class="btn btn-icon" aria-label="Close">
                     <i class="icon-x"></i>
@@ -635,9 +672,6 @@
                 </button>
                 <button type="button" class="export-tab" data-export-tab="bundle">
                     <i class="icon-users"></i> Team bundle
-                </button>
-                <button type="button" class="export-tab" data-export-tab="xray">
-                    <i class="icon-share-2"></i> Xray
                 </button>
             </div>
 
@@ -730,42 +764,6 @@
                     </div>
                 </div>
 
-                <div class="export-panel hidden" data-export-panel="xray">
-                    <div class="export-grid">
-                        <section class="export-section">
-                            <header class="export-section-header">
-                                <h4><i class="icon-folders"></i> Scope to publish</h4>
-                            </header>
-                            <p class="export-section-hint">
-                                Creates an Xray <strong>Test Execution</strong> from step run statuses
-                                (Pass / Fail / Blocked / Not run). Configure connection in Settings.
-                            </p>
-                            <div id="xray-scope-list" class="export-scope-list"></div>
-                        </section>
-                        <section class="export-section">
-                            <header class="export-section-header">
-                                <h4><i class="icon-share-2"></i> Publish</h4>
-                            </header>
-                            <p id="xray-publish-hint" class="export-section-hint">
-                                Select one scope, preview, then publish.
-                            </p>
-                            <label class="export-option-item">
-                                <input type="checkbox" id="xray-persist-keys" checked>
-                                <span class="export-option-body">
-                                    <span class="export-option-label">Remember Xray test keys on steps</span>
-                                    <span class="export-option-hint">Stores execution key in scope meta for later updates</span>
-                                </span>
-                            </label>
-                            <div id="xray-preview-box" class="export-section-hint"></div>
-                            <button type="button" id="xray-preview-run" class="btn btn-ghost btn-block">
-                                <i class="icon-eye"></i> Preview
-                            </button>
-                            <button type="button" id="xray-publish-run" class="btn btn-primary btn-block">
-                                <i class="icon-upload"></i> Publish to Xray
-                            </button>
-                        </section>
-                    </div>
-                </div>
             </div>
 
             <div class="modal-actions modal-actions-lg">

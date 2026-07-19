@@ -50,13 +50,14 @@ def test_connection():
 
 @xray_bp.route("/preview", methods=["POST"])
 def preview_publish():
-    """`POST /api/xray/preview` — body `{\"scope\": \"name\"}` — dry-run publish summary."""
+    """`POST /api/xray/preview` — body `{\"scope\": \"name\", \"moduleSlug\": optional}`."""
     body = request.get_json(force=True) or {}
     scope = (body.get("scope") or "").strip()
     if not scope:
         return jsonify({"status": "error", "message": "scope is required."}), 400
+    module_slug = (body.get("moduleSlug") or body.get("module") or "").strip() or None
     try:
-        preview = xray_service.preview(scope)
+        preview = xray_service.preview(scope, module_slug=module_slug)
         return jsonify({"status": "success", **preview})
     except ValueError as exc:
         return jsonify({"status": "error", "message": str(exc)}), 400
@@ -68,19 +69,46 @@ def preview_publish():
 
 @xray_bp.route("/publish", methods=["POST"])
 def publish_scope():
-    """`POST /api/xray/publish` — publish scope step statuses to an Xray Test Execution.
+    """`POST /api/xray/publish` — publish modules as Xray Tests (one test per module).
 
-    Body: `{\"scope\": \"name\", \"persistKeys\": true}`.
+    Body: `{\"scope\": \"name\", \"moduleSlug\": optional, \"persistKeys\": true}`.
     """
     body = request.get_json(force=True) or {}
     scope = (body.get("scope") or "").strip()
     if not scope:
         return jsonify({"status": "error", "message": "scope is required."}), 400
     persist_keys = body.get("persistKeys", True)
+    module_slug = (body.get("moduleSlug") or body.get("module") or "").strip() or None
     try:
-        result = xray_service.publish(scope, persist_keys=bool(persist_keys))
+        result = xray_service.publish(scope, persist_keys=bool(persist_keys), module_slug=module_slug)
         log_action(logger, "Xray publish API", scope=scope, execution=result.get("executionKey"))
         return jsonify(result)
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except XrayApiError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 502
+    except OSError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 500
+    except Exception as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 500
+
+
+@xray_bp.route("/modules/sync", methods=["POST"])
+def sync_module():
+    """`POST /api/xray/modules/sync` — create/update one module as a single Xray Test.
+
+    Body: `{\"scope\": \"name\", \"moduleSlug\": \"slug\"}`.
+    """
+    body = request.get_json(force=True) or {}
+    scope = (body.get("scope") or "").strip()
+    module_slug = (body.get("moduleSlug") or body.get("module") or "").strip()
+    if not scope:
+        return jsonify({"status": "error", "message": "scope is required."}), 400
+    if not module_slug:
+        return jsonify({"status": "error", "message": "moduleSlug is required."}), 400
+    try:
+        result = xray_service.sync_module(scope, module_slug, persist_keys=True)
+        return jsonify({"status": "success", **result})
     except ValueError as exc:
         return jsonify({"status": "error", "message": str(exc)}), 400
     except XrayApiError as exc:

@@ -1,4 +1,4 @@
-import { fetchProfileScopes, fetchWorkspaceProfiles, previewWorkspaceMerge, withApiHeaders, previewXrayPublish, publishXrayScope, fetchXrayConfig } from "./api.js";
+import { fetchProfileScopes, fetchWorkspaceProfiles, previewWorkspaceMerge, withApiHeaders } from "./api.js";
 
 const EXPORT_DEFAULTS = {
     includeOverview: true,
@@ -50,11 +50,6 @@ function renderScopeList(projects, activeName = "", listId = "export-scope-list"
 function renderAllScopeLists(projects, activeName = "") {
     renderScopeList(projects, activeName, "export-scope-list", "export-scope");
     renderScopeList(projects, activeName, "bundle-scope-list", "bundle-scope");
-    renderScopeList(projects, activeName, "xray-scope-list", "xray-scope");
-    // Xray publish is single-scope: convert checkboxes to radio-like behaviour.
-    document.querySelectorAll('#xray-scope-list input[name="xray-scope"]').forEach((input) => {
-        input.type = "radio";
-    });
 }
 
 function renderOptionCheckboxes() {
@@ -84,16 +79,14 @@ function renderOptionCheckboxes() {
 }
 
 function getSelectedScopes(scopeList = null) {
-    const tab = scopeList === "bundle" ? "bundle" : scopeList === "xray" ? "xray" : activeExportTab;
+    const tab = scopeList === "bundle" ? "bundle" : activeExportTab;
     const panel = document.querySelector(`[data-export-panel="${tab}"]`);
     const root = panel || document;
     const selector = scopeList === "bundle"
         ? 'input[name="bundle-scope"]:checked'
         : scopeList === "merge"
             ? 'input[name="merge-scope"]:checked'
-            : scopeList === "xray" || tab === "xray"
-                ? 'input[name="xray-scope"]:checked'
-                : 'input[name="export-scope"]:checked';
+            : 'input[name="export-scope"]:checked';
     return [...root.querySelectorAll(selector)]
         .map((input) => input.value);
 }
@@ -185,28 +178,9 @@ export function openExportModal({ projects = [], activeName = "", tab = "export"
     renderAllScopeLists(projects, activeName);
     renderOptionCheckboxes();
     populateMergeWorkspaceOptions();
-    refreshXrayHint();
-    const initialTab = ["export", "bundle", "xray"].includes(tab) ? tab : "export";
+    const initialTab = ["export", "bundle"].includes(tab) ? tab : "export";
     setTab(initialTab);
     overlay.classList.remove("hidden");
-}
-
-async function refreshXrayHint() {
-    const hint = document.getElementById("xray-publish-hint");
-    if (!hint) {
-        return;
-    }
-    try {
-        const config = await fetchXrayConfig();
-        if (!config.enabled) {
-            hint.innerHTML = 'Xray is <strong>disabled</strong>. Enable it in <a href="settings.html#integrations">Settings → Integrations</a>.';
-            return;
-        }
-        hint.textContent = `Ready · ${config.provider || "cloud"} · project ${config.projectKey || "—"}`
-            + (config.testPlanKey ? ` · plan ${config.testPlanKey}` : "");
-    } catch (error) {
-        hint.textContent = error.message || "Could not load Xray settings.";
-    }
 }
 
 async function populateMergeWorkspaceOptions() {
@@ -290,64 +264,6 @@ export function bindExportModal({ onExport, onBundleExport, onBundleImport, onWo
 
     document.querySelectorAll("[data-export-tab]").forEach((button) => {
         button.addEventListener("click", () => setTab(button.dataset.exportTab));
-    });
-
-    document.getElementById("xray-preview-run")?.addEventListener("click", async () => {
-        const scopes = getSelectedScopes("xray");
-        const box = document.getElementById("xray-preview-box");
-        if (!scopes.length) {
-            toast?.("Select one test scope to preview.", "warning");
-            return;
-        }
-        try {
-            const preview = await previewXrayPublish(scopes[0]);
-            if (box) {
-                const statuses = Object.entries(preview.statuses || {})
-                    .map(([k, v]) => `${k}: ${v}`)
-                    .join(", ");
-                box.innerHTML = `
-                    <strong>${preview.summary || scopes[0]}</strong><br>
-                    ${preview.stepCount || 0} steps · ${preview.newTests || 0} new tests · ${preview.linkedTests || 0} linked<br>
-                    ${statuses || "No statuses"}`;
-            }
-            toast?.("Preview ready.", "success");
-        } catch (error) {
-            if (box) {
-                box.textContent = error.message || "Preview failed.";
-            }
-            toast?.(error.message || "Preview failed.", "error");
-        }
-    });
-
-    document.getElementById("xray-publish-run")?.addEventListener("click", async () => {
-        if (exportBusy) {
-            return;
-        }
-        const scopes = getSelectedScopes("xray");
-        if (!scopes.length) {
-            toast?.("Select one test scope to publish.", "warning");
-            return;
-        }
-        const persistKeys = document.getElementById("xray-persist-keys")?.checked !== false;
-        const btn = document.getElementById("xray-publish-run");
-        if (btn) {
-            btn.disabled = true;
-        }
-        try {
-            const result = await publishXrayScope(scopes[0], { persistKeys });
-            const key = result.executionKey || "(no key returned)";
-            toast?.(`Published to Xray: ${key}`, "success");
-            const box = document.getElementById("xray-preview-box");
-            if (box) {
-                box.innerHTML = `<strong>Published</strong><br>Execution: ${key}<br>Tests: ${result.testCount || 0}`;
-            }
-        } catch (error) {
-            toast?.(error.message || "Xray publish failed.", "error");
-        } finally {
-            if (btn) {
-                btn.disabled = false;
-            }
-        }
     });
 
     document.getElementById("export-run")?.addEventListener("click", async () => {

@@ -17,6 +17,7 @@ import {
     syncJiraIssue,
     fetchJiraConfig,
     fetchXrayConfig,
+    syncXrayModule,
 } from "./api.js";
 import {
     formatWorkspaceProfileLabel,
@@ -43,6 +44,7 @@ import { bindBundleReview, openBundleReview, uploadBundleForReview } from "./bun
 import {
     getModuleOptions,
     isSynthesizedEdge,
+    parseSynthEdgeId,
 } from "./cross-module-links.js";
 import { countOverviewModuleEdges, enhanceOverviewEdges } from "./overview-edges.js";
 import { FieldEditor, FIELD_TYPES, normalizeSections } from "./field-editor.js";
@@ -72,6 +74,7 @@ import {
     showDeleteChoiceDialog,
     showGroupDialog,
     showPromptDialog,
+    showSelectDialog,
     resetWorkspaceUi,
     scheduleAppLoadingSplash,
     hideAppLoadingSplash,
@@ -152,6 +155,13 @@ let editorDirty = false;
 let popupManuallyClosed = false;
 let scopeLayout = createEmptyLayout();
 let integrationFlags = { jira: false, xray: false };
+let selectedSyncKind = "story";
+
+const SYNC_KIND_HINTS = {
+    story: "Story: full module/step details in the Jira description.",
+    test: "Test: one Xray Manual Test for the module — steps + data inside.",
+    bug: "Bug: pick which step fails, then publish a Jira Bug.",
+};
 
 const ui = {
     projectList: document.getElementById("project-list"),
@@ -181,6 +191,15 @@ const ui = {
     btnJiraLink: document.getElementById("btn-jira-link"),
     btnJiraUnlink: document.getElementById("btn-jira-unlink"),
     btnXrayUpload: document.getElementById("btn-xray-upload"),
+    btnXraySyncLabel: document.getElementById("btn-xray-sync-label"),
+    btnXrayUnlink: document.getElementById("btn-xray-unlink"),
+    btnXrayLink: document.getElementById("btn-xray-link"),
+    xrayLinkedRow: document.getElementById("xray-linked-row"),
+    xrayLinkedKey: document.getElementById("xray-linked-key"),
+    xrayLinkExisting: document.getElementById("xray-link-existing"),
+    xrayTestKey: document.getElementById("xray-test-key"),
+    syncKindPills: document.getElementById("sync-kind-pills"),
+    syncKindHint: document.getElementById("sync-kind-hint"),
     viewerLockTags: document.getElementById("viewer-lock-tags"),
     viewerLockNotes: document.getElementById("viewer-lock-notes"),
     viewerLockDescription: document.getElementById("viewer-lock-description"),
@@ -1871,39 +1890,185 @@ async function refreshIntegrationFlags() {
     }
 }
 
+function getSelectedSyncKind() {
+    return selectedSyncKind === "test" || selectedSyncKind === "bug"
+        ? selectedSyncKind
+        : "story";
+}
+
+function setSelectedSyncKind(kind) {
+    selectedSyncKind = kind === "test" || kind === "bug" ? kind : "story";
+    ui.syncKindPills?.querySelectorAll("[data-sync-kind]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.syncKind === selectedSyncKind);
+    });
+    if (ui.syncKindHint) {
+        ui.syncKindHint.textContent = SYNC_KIND_HINTS[selectedSyncKind] || SYNC_KIND_HINTS.story;
+    }
+    const node = formNodeId ? graph.getNode(formNodeId) : null;
+    const isOutput = node && !store.isOverview() && resolveNodeType(node.type) === "output";
+    refreshIntegrationsUploadVisibility(Boolean(isOutput));
+}
+
+function collectModuleStepsPayload(moduleSlug) {
+    const module = store.data?.subProjects?.[moduleSlug];
+    if (!module) {
+        return [];
+    }
+    return (module.nodes || [])
+        .filter((n) => {
+            const t = resolveNodeType(n.type);
+            return t !== "output" && t !== "subproject";
+        })
+        .map((n) => ({
+            id: n.id,
+            label: graph.plainLabel(n.label) || n.id,
+            type: resolveNodeType(n.type),
+            notes: n.notes || "",
+            runStatus: n.runStatus || "",
+            sections: n.sections || [],
+        }));
+}
+
+function listBugStepChoices(moduleSlug, currentNodeId = null) {
+    const steps = collectModuleStepsPayload(moduleSlug);
+    if (!steps.length && currentNodeId) {
+        const node = graph.getNode(currentNodeId);
+        if (node && resolveNodeType(node.type) !== "output") {
+            return [{
+                value: currentNodeId,
+                label: graph.plainLabel(node.label) || currentNodeId,
+                step: {
+                    id: currentNodeId,
+                    label: graph.plainLabel(node.label) || currentNodeId,
+                    type: resolveNodeType(node.type),
+                    notes: node.notes || "",
+                    runStatus: node.runStatus || "",
+                    sections: node.sections || [],
+                },
+            }];
+        }
+    }
+    return steps.map((step) => ({
+        value: step.id,
+        label: `${step.label} (${step.type}${step.runStatus ? ` · ${step.runStatus}` : ""})`,
+        step,
+    }));
+}
+
 function refreshIntegrationsUploadVisibility(isOutput = false) {
     const showSection = !isOutput && (integrationFlags.jira || integrationFlags.xray);
     ui.integrationsUploadSection?.classList.toggle("hidden", !showSection);
-    ui.btnJiraSync?.classList.toggle("hidden", !integrationFlags.jira);
-    ui.btnXrayUpload?.classList.toggle("hidden", !integrationFlags.xray);
+    const kind = getSelectedSyncKind();
+    const showJira = integrationFlags.jira && kind !== "test";
+    const showXray = integrationFlags.xray && kind === "test";
+    ui.btnJiraSync?.classList.toggle("hidden", !showJira);
+    ui.btnXrayUpload?.classList.toggle("hidden", !showXray);
     ui.jiraLinkExisting?.classList.toggle("hidden", !integrationFlags.jira);
+    ui.xrayLinkExisting?.classList.toggle("hidden", !integrationFlags.xray);
+    ui.syncKindPills?.classList.toggle("hidden", !showSection);
+    // Disable kinds that cannot run with current integrations
+    ui.syncKindPills?.querySelectorAll("[data-sync-kind]").forEach((btn) => {
+        const k = btn.dataset.syncKind;
+        const enabled = k === "test" ? integrationFlags.xray : integrationFlags.jira;
+        btn.disabled = !enabled;
+        btn.classList.toggle("is-disabled", !enabled);
+    });
 }
 
 function refreshJiraLinkPanel(node) {
     if (!integrationFlags.jira) {
         ui.jiraLinkedRow?.classList.add("hidden");
+    } else {
+        const key = (node?.jiraIssueKey || "").trim();
+        if (ui.jiraIssueKey && document.activeElement !== ui.jiraIssueKey) {
+            ui.jiraIssueKey.value = key;
+        }
+        if (ui.btnJiraSyncLabel) {
+            ui.btnJiraSyncLabel.textContent = key ? "Update" : "Upload";
+        }
+        ui.btnJiraSync?.setAttribute(
+            "title",
+            key ? `Update ${key} in Jira` : "Create a Jira issue from this item",
+        );
+        ui.jiraLinkedRow?.classList.toggle("hidden", !key);
+        if (ui.jiraBrowseLink) {
+            ui.jiraBrowseLink.textContent = key || "";
+            ui.jiraBrowseLink.href = "#";
+            ui.jiraBrowseLink.onclick = async (event) => {
+                event.preventDefault();
+                if (!key) {
+                    return;
+                }
+                try {
+                    const result = await lookupJiraIssue(key);
+                    const url = result?.issue?.browseUrl;
+                    if (url) {
+                        window.open(url, "_blank", "noopener,noreferrer");
+                    } else {
+                        toast("Could not resolve browse URL", "warning");
+                    }
+                } catch (error) {
+                    toast(error.message || "Jira lookup failed", "error");
+                }
+            };
+        }
+    }
+    refreshXrayLinkPanel(node);
+    if (ui.jiraLinkHint) {
+        ui.jiraLinkHint.textContent = "";
+    }
+}
+
+function resolveXrayModuleContext(node) {
+    if (!node || !store.data) {
+        return null;
+    }
+    const isSubProject = store.isOverview() && resolveNodeType(node.type) === "subproject";
+    if (isSubProject && node.slug) {
+        const module = store.data.subProjects?.[node.slug];
+        const key = (node.xrayTestKey || module?.meta?.xrayTestKey || "").trim();
+        return { slug: node.slug, xrayTestKey: key, overviewNodeId: node.id };
+    }
+    if (!store.isOverview() && store.view) {
+        const slug = store.view;
+        const overviewNode = (store.data.overview?.nodes || []).find((n) => n.slug === slug);
+        const module = store.data.subProjects?.[slug];
+        const key = (overviewNode?.xrayTestKey || module?.meta?.xrayTestKey || "").trim();
+        return { slug, xrayTestKey: key, overviewNodeId: overviewNode?.id || null };
+    }
+    return null;
+}
+
+function refreshXrayLinkPanel(node) {
+    if (!integrationFlags.xray) {
+        ui.xrayLinkedRow?.classList.add("hidden");
         return;
     }
-    const key = (node?.jiraIssueKey || "").trim();
-    if (ui.jiraIssueKey && document.activeElement !== ui.jiraIssueKey) {
-        ui.jiraIssueKey.value = key;
+    const ctx = resolveXrayModuleContext(node);
+    const canUpload = Boolean(ctx?.slug);
+    const kind = getSelectedSyncKind();
+    ui.btnXrayUpload?.classList.toggle("hidden", !(canUpload && kind === "test"));
+    const key = (ctx?.xrayTestKey || "").trim();
+    if (ui.btnXraySyncLabel) {
+        ui.btnXraySyncLabel.textContent = key ? "Update" : "Upload";
     }
-    if (ui.btnJiraSyncLabel) {
-        ui.btnJiraSyncLabel.textContent = key ? "Update" : "Upload";
-    }
-    ui.btnJiraSync?.setAttribute(
+    ui.btnXrayUpload?.setAttribute(
         "title",
-        key ? `Update ${key} in Jira` : "Create a Jira issue from this item",
+        key
+            ? `Update Xray Test ${key} for module ${ctx.slug}`
+            : `Create one Xray Test for module ${ctx?.slug || ""} (all steps inside)`,
     );
-    if (ui.jiraLinkedRow) {
-        ui.jiraLinkedRow.classList.toggle("hidden", !key);
-    }
-    if (ui.jiraBrowseLink) {
-        ui.jiraBrowseLink.textContent = key || "";
-        ui.jiraBrowseLink.href = "#";
-        ui.jiraBrowseLink.onclick = async (event) => {
+    ui.xrayLinkedRow?.classList.toggle("hidden", !key);
+    if (ui.xrayLinkedKey) {
+        ui.xrayLinkedKey.textContent = key || "";
+        ui.xrayLinkedKey.href = "#";
+        ui.xrayLinkedKey.onclick = async (event) => {
             event.preventDefault();
             if (!key) {
+                return;
+            }
+            if (!integrationFlags.jira) {
+                toast(`Xray Test ${key} (enable Jira to open browse URL)`, "info");
                 return;
             }
             try {
@@ -1915,13 +2080,62 @@ function refreshJiraLinkPanel(node) {
                     toast("Could not resolve browse URL", "warning");
                 }
             } catch (error) {
-                toast(error.message || "Jira lookup failed", "error");
+                toast(error.message || "Could not open Xray Test", "error");
             }
         };
     }
-    if (ui.jiraLinkHint) {
-        ui.jiraLinkHint.textContent = "";
+    if (ui.xrayTestKey && document.activeElement !== ui.xrayTestKey) {
+        ui.xrayTestKey.value = key;
     }
+}
+
+function collectRelatedJiraKeys(nodeId) {
+    const keys = new Set();
+    const current = graph.getNode(nodeId);
+    const currentKey = (current?.jiraIssueKey || "").trim().toUpperCase();
+    const data = store.data;
+    if (!data) {
+        return [];
+    }
+    const addNodeKey = (n) => {
+        const k = (n?.jiraIssueKey || "").trim().toUpperCase();
+        if (k && k !== currentKey) {
+            keys.add(k);
+        }
+    };
+    (data.overview?.nodes || []).forEach(addNodeKey);
+    Object.values(data.subProjects || {}).forEach((mod) => {
+        (mod?.nodes || []).forEach(addNodeKey);
+        const mk = (mod?.meta?.jiraIssueKey || "").trim().toUpperCase();
+        if (mk && mk !== currentKey) {
+            keys.add(mk);
+        }
+    });
+    return [...keys].slice(0, 20);
+}
+
+function collectNodeDependencies(nodeId) {
+    if (store.isOverview()) {
+        return [];
+    }
+    const edges = store.getCurrentGraph()?.edges || graph.edges?.get?.() || [];
+    const list = Array.isArray(edges) ? edges : [];
+    const deps = [];
+    list.forEach((edge) => {
+        if (!edge) {
+            return;
+        }
+        if (edge.to === nodeId || edge.from === nodeId) {
+            const fromNode = graph.getNode(edge.from);
+            const toNode = graph.getNode(edge.to);
+            deps.push({
+                from: graph.plainLabel(fromNode?.label || edge.from),
+                to: graph.plainLabel(toNode?.label || edge.to),
+                dependency: edge.dependency || "required",
+            });
+        }
+    });
+    return deps.slice(0, 20);
 }
 
 async function persistJiraIssueKey(nodeId, key) {
@@ -1930,12 +2144,12 @@ async function persistJiraIssueKey(nodeId, key) {
     if (!existing) {
         return;
     }
-    const merged = { ...existing };
-    if (normalized) {
-        merged.jiraIssueKey = normalized;
-    } else {
-        delete merged.jiraIssueKey;
-    }
+    // vis DataSet.update merges fields — omitting a key keeps the old value.
+    // Always set explicitly so Unlink actually clears the link.
+    const merged = {
+        ...existing,
+        jiraIssueKey: normalized || "",
+    };
     graph.nodes.update(graph.decorateNode(merged));
     refreshJiraLinkPanel(graph.getNode(nodeId));
     persistCurrentGraph();
@@ -1950,6 +2164,12 @@ async function syncCurrentNodeToJira() {
     if (!nodeId) {
         return;
     }
+    const kind = getSelectedSyncKind();
+    if (kind === "test") {
+        setSelectedSyncKind("test");
+        await syncCurrentModuleToXray();
+        return;
+    }
     if (!integrationFlags.jira) {
         toast("Enable Jira in Settings → Integrations", "warning");
         return;
@@ -1962,22 +2182,76 @@ async function syncCurrentNodeToJira() {
     }
     const isSubProject = store.isOverview() && resolveNodeType(node.type) === "subproject";
     const label = graph.plainLabel(node.label) || "Untitled";
+    const moduleSlug = isSubProject
+        ? (node.slug || "")
+        : (store.isOverview() ? "" : (store.view || ""));
+    let stepCount;
+    if (isSubProject && moduleSlug && store.data?.subProjects?.[moduleSlug]) {
+        stepCount = (store.data.subProjects[moduleSlug].nodes || []).filter((n) => {
+            const t = resolveNodeType(n.type);
+            return t !== "output";
+        }).length;
+    }
+
+    const issueType = kind === "bug" ? "Bug" : "Story";
+    let bugStep = null;
+    if (kind === "bug" && !(node.jiraIssueKey || "").trim()) {
+        const choices = listBugStepChoices(moduleSlug, isSubProject ? null : nodeId);
+        if (!choices.length) {
+            toast("No steps found to locate the bug. Open the module and add steps first.", "warning");
+            return;
+        }
+        const pickedId = await showSelectDialog({
+            title: "Where is the bug?",
+            label: "Failing step",
+            hint: "Choose the step that has the problem. Its data will be included in the Bug.",
+            options: choices,
+            defaultValue: choices[0].value,
+            confirmLabel: "Create Bug",
+            icon: "icon-bug",
+        });
+        if (pickedId == null) {
+            return;
+        }
+        bugStep = choices.find((c) => c.value === pickedId)?.step || null;
+        if (!bugStep) {
+            toast("Select a step to continue", "warning");
+            return;
+        }
+    }
+
+    const moduleSteps = (kind === "story" && moduleSlug)
+        ? collectModuleStepsPayload(moduleSlug)
+        : [];
+
     const payload = {
         nodeId,
         scope: currentProjectName || "",
-        label,
+        label: kind === "bug" && bugStep
+            ? `[Bug] ${bugStep.label} — ${label}`
+            : label,
         type: resolveNodeType(node.type),
         tags: node.tags || [],
         notes: isSubProject ? (node.description || "") : (node.notes || ""),
         description: node.description || "",
         jiraIssueKey: (node.jiraIssueKey || "").trim(),
+        runStatus: node.runStatus || "",
+        module: moduleSlug,
+        sections: isSubProject ? [] : (node.sections || []),
+        targets: resolveNodeType(node.type) === "output" ? (node.targets || []) : undefined,
+        stepCount,
+        relatedIssueKeys: collectRelatedJiraKeys(nodeId),
+        dependencies: collectNodeDependencies(nodeId),
+        issueType,
+        moduleSteps,
+        bugStep,
     };
 
     if (ui.btnJiraSync) {
         ui.btnJiraSync.disabled = true;
     }
     if (ui.jiraLinkHint) {
-        ui.jiraLinkHint.textContent = "Uploading…";
+        ui.jiraLinkHint.textContent = `Uploading ${issueType}…`;
     }
     try {
         const result = await syncJiraIssue(payload);
@@ -1987,9 +2261,11 @@ async function syncCurrentNodeToJira() {
         }
         await persistJiraIssueKey(nodeId, key);
         const action = result?.action === "updated" ? "updated" : "created";
-        toast(`Jira ${key} ${action}`, "success");
+        toast(`Jira ${issueType} ${key} ${action}`, "success");
         if (ui.jiraLinkHint) {
-            ui.jiraLinkHint.textContent = action === "updated" ? `Updated ${key}` : `Created ${key}`;
+            ui.jiraLinkHint.textContent = action === "updated"
+                ? `Updated ${key}`
+                : `Created ${issueType} ${key}`;
         }
         setStatus(`Jira ${key} ${action}`);
     } catch (error) {
@@ -2051,10 +2327,76 @@ async function unlinkJiraIssue() {
         return;
     }
     await persistJiraIssueKey(nodeId, "");
+    if (ui.jiraIssueKey) {
+        ui.jiraIssueKey.value = "";
+    }
     toast("Jira link removed", "success");
 }
 
-async function openXrayUploadFromNode() {
+async function unlinkXrayModule() {
+    const nodeId = formNodeId || graph.selectedNodeId;
+    const node = nodeId ? graph.getNode(nodeId) : null;
+    const ctx = resolveXrayModuleContext(node);
+    if (!ctx?.slug) {
+        toast("Select a module (or a step inside it) to unlink Xray", "warning");
+        return;
+    }
+    await persistXrayModuleKey(ctx.slug, "", ctx.overviewNodeId);
+    refreshXrayLinkPanel(node);
+    refreshJiraLinkPanel(node);
+    toast("Xray link removed", "success");
+    if (ui.jiraLinkHint) {
+        ui.jiraLinkHint.textContent = "Xray link removed (local only)";
+    }
+}
+
+async function persistXrayModuleKey(slug, key, overviewNodeId = null) {
+    const normalized = (key || "").trim().toUpperCase();
+    if (!slug || !store.data?.subProjects?.[slug]) {
+        return;
+    }
+    const module = store.data.subProjects[slug];
+    module.meta = { ...(module.meta || {}) };
+    if (normalized) {
+        module.meta.xrayTestKey = normalized;
+    } else {
+        delete module.meta.xrayTestKey;
+    }
+    const overviewId = overviewNodeId
+        || (store.data.overview?.nodes || []).find((n) => n.slug === slug)?.id;
+    if (overviewId) {
+        const ov = (store.data.overview?.nodes || []).find((n) => n.id === overviewId);
+        if (ov) {
+            if (normalized) {
+                ov.xrayTestKey = normalized;
+            } else {
+                delete ov.xrayTestKey;
+            }
+        }
+        if (store.isOverview() && graph.getNode(overviewId)) {
+            const existing = graph.getNode(overviewId);
+            graph.nodes.update(graph.decorateNode({
+                ...existing,
+                xrayTestKey: normalized || "",
+            }));
+        }
+    }
+    persistCurrentGraph();
+    markDirty();
+    // Refresh chip immediately — do not block UI on save.
+    const node = formNodeId ? graph.getNode(formNodeId) : null;
+    if (node) {
+        refreshXrayLinkPanel(node);
+        refreshJiraLinkPanel(node);
+    } else if (store.isOverview() && overviewId && graph.getNode(overviewId)) {
+        refreshXrayLinkPanel(graph.getNode(overviewId));
+    }
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    flushSave({ silent: true, refreshList: false }).catch(() => {});
+}
+
+async function syncCurrentModuleToXray() {
     if (!integrationFlags.xray) {
         toast("Enable Xray in Settings → Integrations", "warning");
         return;
@@ -2066,18 +2408,156 @@ async function openXrayUploadFromNode() {
     flushPendingApply();
     applyNodeChanges();
     persistCurrentGraph();
-    await openExportDialog({ tab: "xray" });
+
+    const nodeId = formNodeId || graph.selectedNodeId;
+    const node = nodeId ? graph.getNode(nodeId) : null;
+    const ctx = resolveXrayModuleContext(node);
+    if (!ctx?.slug) {
+        toast("Select a module (or a step inside a module) to upload to Xray", "warning");
+        return;
+    }
+
+    if (ui.btnXrayUpload) {
+        ui.btnXrayUpload.disabled = true;
+    }
+    if (ui.jiraLinkHint) {
+        ui.jiraLinkHint.textContent = "Creating Xray Test with steps…";
+    }
+    try {
+        const result = await syncXrayModule(currentProjectName, ctx.slug);
+        const key = result?.xrayTestKey || result?.testKeys?.[ctx.slug] || "";
+        if (key) {
+            await persistXrayModuleKey(ctx.slug, key, ctx.overviewNodeId);
+        } else {
+            const data = await fetchProject(currentProjectName);
+            store.load(data, currentProjectName);
+            loadCurrentView();
+            if (nodeId && graph.getNode(nodeId)) {
+                graph.network?.selectNodes([nodeId]);
+                showNodeEditor(nodeId);
+            }
+        }
+        const action = result?.action === "updated" ? "updated" : "created";
+        toast(`Xray Test ${key || ""} ${action}`.trim(), "success");
+        if (ui.jiraLinkHint) {
+            ui.jiraLinkHint.textContent = key
+                ? `Xray Test ${key} ${action} — open it in Jira to see Test Steps + Data`
+                : `Xray module ${action}`;
+        }
+        setStatus(`Xray ${key || ctx.slug} ${action}`);
+        // Force chip refresh even if selected node is a step inside the module
+        const refreshed = nodeId ? graph.getNode(nodeId) : null;
+        refreshXrayLinkPanel(refreshed || node);
+    } catch (error) {
+        toast(error.message || "Xray upload failed", "error");
+        if (ui.jiraLinkHint) {
+            ui.jiraLinkHint.textContent = error.message || "Xray upload failed";
+        }
+    } finally {
+        if (ui.btnXrayUpload) {
+            ui.btnXrayUpload.disabled = false;
+        }
+    }
+}
+
+async function linkExistingXrayTest() {
+    const nodeId = formNodeId || graph.selectedNodeId;
+    const node = nodeId ? graph.getNode(nodeId) : null;
+    const ctx = resolveXrayModuleContext(node);
+    if (!ctx?.slug) {
+        toast("Select a module (or a step inside it) to link an Xray Test", "warning");
+        return;
+    }
+    const key = (ui.xrayTestKey?.value || "").trim().toUpperCase();
+    if (!key) {
+        toast("Enter an Xray Test key (e.g. PROJ-55)", "warning");
+        return;
+    }
+    if (ui.btnXrayLink) {
+        ui.btnXrayLink.disabled = true;
+    }
+    try {
+        if (integrationFlags.jira) {
+            const result = await lookupJiraIssue(key);
+            const issue = result?.issue;
+            if (!issue?.key) {
+                throw new Error("Issue not found");
+            }
+            await persistXrayModuleKey(ctx.slug, issue.key, ctx.overviewNodeId);
+            toast(`Linked Xray Test ${issue.key}`, "success");
+            if (ui.jiraLinkHint) {
+                ui.jiraLinkHint.textContent = issue.summary
+                    ? `Xray ${issue.key}: ${issue.summary}`
+                    : `Linked Xray ${issue.key}`;
+            }
+        } else {
+            await persistXrayModuleKey(ctx.slug, key, ctx.overviewNodeId);
+            toast(`Linked Xray Test ${key}`, "success");
+        }
+        refreshXrayLinkPanel(graph.getNode(nodeId) || node);
+        if (ui.xrayLinkExisting) {
+            ui.xrayLinkExisting.open = false;
+        }
+    } catch (error) {
+        toast(error.message || "Could not link Xray Test", "error");
+        if (ui.jiraLinkHint) {
+            ui.jiraLinkHint.textContent = error.message || "Link failed";
+        }
+    } finally {
+        if (ui.btnXrayLink) {
+            ui.btnXrayLink.disabled = false;
+        }
+    }
 }
 
 function bindIntegrationsUploadPanel() {
+    ui.syncKindPills?.querySelectorAll("[data-sync-kind]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            if (btn.disabled) {
+                toast(
+                    btn.dataset.syncKind === "test"
+                        ? "Enable Xray in Settings → Integrations"
+                        : "Enable Jira in Settings → Integrations",
+                    "warning",
+                );
+                return;
+            }
+            setSelectedSyncKind(btn.dataset.syncKind);
+            const node = formNodeId ? graph.getNode(formNodeId) : null;
+            if (node) {
+                refreshJiraLinkPanel(node);
+            }
+        });
+    });
+    setSelectedSyncKind(selectedSyncKind);
+
     ui.btnJiraSync?.addEventListener("click", () => syncCurrentNodeToJira());
     ui.btnJiraLink?.addEventListener("click", () => linkExistingJiraIssue());
-    ui.btnJiraUnlink?.addEventListener("click", () => unlinkJiraIssue());
-    ui.btnXrayUpload?.addEventListener("click", () => openXrayUploadFromNode());
+    ui.btnJiraUnlink?.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        unlinkJiraIssue();
+    });
+    ui.btnXrayUpload?.addEventListener("click", () => {
+        setSelectedSyncKind("test");
+        syncCurrentModuleToXray();
+    });
+    ui.btnXrayUnlink?.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        unlinkXrayModule();
+    });
+    ui.btnXrayLink?.addEventListener("click", () => linkExistingXrayTest());
     ui.jiraIssueKey?.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {
             event.preventDefault();
             linkExistingJiraIssue();
+        }
+    });
+    ui.xrayTestKey?.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            linkExistingXrayTest();
         }
     });
 }
@@ -2951,6 +3431,44 @@ async function deleteCurrentProject() {
     }
 }
 
+function removeSynthesizedEdgeTargets(edgeIds = []) {
+    if (!store.data?.subProjects || !edgeIds.length) {
+        return false;
+    }
+    let changed = false;
+    edgeIds.forEach((edgeId) => {
+        if (!isSynthesizedEdge(edgeId)) {
+            return;
+        }
+        const edge = graph.getEdge(edgeId);
+        const parsed = parseSynthEdgeId(edgeId);
+        const outputId = edge?.outputId || parsed?.outputId;
+        const toSlug = edge?.toSlug || parsed?.toSlug;
+        const fromSlug = edge?.fromSlug || null;
+        if (!outputId || !toSlug) {
+            return;
+        }
+        Object.entries(store.data.subProjects).forEach(([slug, module]) => {
+            if (fromSlug && slug !== fromSlug) {
+                return;
+            }
+            if (!module || !Array.isArray(module.nodes)) {
+                return;
+            }
+            const output = module.nodes.find((node) => node.id === outputId);
+            if (!output || !Array.isArray(output.targets)) {
+                return;
+            }
+            const before = output.targets.length;
+            output.targets = output.targets.filter((target) => (target?.slug || "") !== toSlug);
+            if (output.targets.length !== before) {
+                changed = true;
+            }
+        });
+    });
+    return changed;
+}
+
 function getDeleteSelectionContext(selection) {
     const nodeIds = selection.nodes || [];
     const edgeIds = selection.edges || [];
@@ -2960,7 +3478,7 @@ function getDeleteSelectionContext(selection) {
     }
 
     if (nodeIds.length === 0) {
-        return { kind: "edge", count: edgeIds.length };
+        return { kind: "edge", count: edgeIds.length, edgeIds };
     }
 
     const nodes = nodeIds.map((id) => graph.getNode(id)).filter(Boolean);
@@ -3047,11 +3565,16 @@ async function confirmDeleteSelection() {
         }
         deleteModuleData = choice === "module";
     } else if (context.kind === "edge") {
+        const hasCrossModule = (context.edgeIds || []).some((id) => isSynthesizedEdge(id));
         const confirmed = await showConfirmDialog({
             title: t("dialog.deleteDependencyTitle"),
-            message: context.count === 1
-                ? t("dialog.deleteDependencyMessage")
-                : t("dialog.deleteDependencyMessagePlural", { count: context.count }),
+            message: hasCrossModule
+                ? (context.count === 1
+                    ? "Delete this cross-module exit link? The Module exit target will be removed."
+                    : `Delete ${context.count} links? Cross-module exit targets will be removed.`)
+                : (context.count === 1
+                    ? t("dialog.deleteDependencyMessage")
+                    : t("dialog.deleteDependencyMessagePlural", { count: context.count })),
             confirmLabel: t("common.delete"),
             danger: true,
             icon: "icon-trash-2",
@@ -3091,6 +3614,10 @@ async function confirmDeleteSelection() {
 
     pushHistoryBeforeChange();
 
+    if (context.kind === "edge") {
+        removeSynthesizedEdgeTargets(context.edgeIds || selection.edges || []);
+    }
+
     if (store.isOverview() && deleteModuleData && context.kind === "overview-module") {
         context.modules.forEach((node) => {
             if (node.slug && store.data?.subProjects) {
@@ -3100,6 +3627,17 @@ async function confirmDeleteSelection() {
     }
 
     graph.deleteSelection();
+
+    if (context.kind === "edge") {
+        persistCurrentGraph();
+        markDirty();
+        scheduleSave();
+        if (store.isOverview()) {
+            refreshOverviewModuleEdges();
+        }
+        toast("Link deleted", "success");
+        return;
+    }
 
     if (context.kind === "overview-module") {
         const count = context.modules.length;
@@ -3135,7 +3673,8 @@ function handleGraphDeleteKey(event) {
         && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")
         && !["checkbox", "button", "file", "radio"].includes(active.type);
 
-    if (isTextField && inEditor && selection.nodes.length <= 1) {
+    // Allow Delete when a dependency/edge is selected, even if focus is in an input.
+    if (isTextField && inEditor && selection.edges.length === 0 && selection.nodes.length <= 1) {
         return;
     }
 
@@ -3272,6 +3811,7 @@ function bindEvents() {
     });
     document.getElementById("btn-delete").onclick = () => confirmDeleteSelection();
     document.getElementById("btn-delete-group-edge")?.addEventListener("click", () => confirmDeleteSelection());
+    document.getElementById("btn-delete-cross-module-edge")?.addEventListener("click", () => confirmDeleteSelection());
     document.getElementById("btn-copy-graph")?.addEventListener("click", copyGraphSelection);
     document.getElementById("btn-paste-graph")?.addEventListener("click", () => pasteGraphSelection());
     document.getElementById("btn-duplicate").onclick = duplicateSelection;

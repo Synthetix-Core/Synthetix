@@ -172,18 +172,34 @@ def resolve_effective_xray_config(config: dict[str, Any] | None = None) -> dict[
     return cfg
 
 
+def _looks_like_issue_key(value: str) -> bool:
+    """True for keys like ``XSP-11`` / ``SCRUM-6`` (project key + number)."""
+    text = (value or "").strip().upper()
+    if "-" not in text:
+        return False
+    prefix, _, suffix = text.partition("-")
+    return bool(prefix) and suffix.isdigit()
+
+
 def validate_xray_config(config: dict[str, Any]) -> None:
     provider = config.get("provider") or "cloud"
+    project_key = (config.get("projectKey") or "").strip().upper()
+    if not project_key:
+        raise ValueError("Xray project key is required (e.g. QA or XSP — not an issue like XSP-11).")
+    if _looks_like_issue_key(project_key):
+        raise ValueError(
+            f"«{project_key}» looks like a Jira issue key. "
+            "Use the project key only (the letters before the dash), e.g. "
+            f"«{project_key.split('-', 1)[0]}». "
+            "Put Test Plan / Test Execution keys in the optional Test Plan field."
+        )
+
     if provider == "cloud":
         if not config.get("clientId") or not config.get("clientSecret"):
             raise ValueError("Xray Cloud requires clientId and clientSecret (API Key).")
-        if not config.get("projectKey"):
-            raise ValueError("Xray project key is required (e.g. QA).")
         return
 
     # datacenter — config should already be effective (merged) when validating for API calls
-    if not config.get("projectKey"):
-        raise ValueError("Xray project key is required (e.g. QA).")
     if not config.get("jiraBaseUrl"):
         raise ValueError("Xray Data Center requires a Jira base URL (via Jira integration or override).")
     auth = config.get("authType") or "token"
