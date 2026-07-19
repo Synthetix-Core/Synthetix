@@ -224,15 +224,87 @@
                                     <img class="integration-logo" src="assets/integrations/jira.png" alt="" width="28" height="28">
                                     <span class="integration-summary-text">
                                         <span class="integration-name">Jira</span>
-                                        <span class="integration-tagline">Xray · Cloud &amp; Data Center</span>
+                                        <span class="integration-tagline">Issues · Cloud &amp; Data Center</span>
+                                    </span>
+                                    <i class="icon-chevron-down integration-chevron" aria-hidden="true"></i>
+                                </summary>
+                                <div class="integration-body" id="jira-card">
+                                    <p class="settings-field-hint">
+                                        Connect to <strong>Jira</strong> to resolve issue keys (Story, Epic, Bug…)
+                                        and open browse URLs. This is separate from Xray test management.
+                                    </p>
+                                    <label class="settings-toggle">
+                                        <input id="jira-enabled" type="checkbox">
+                                        <span>Enable Jira integration</span>
+                                    </label>
+                                    <label class="settings-field" for="jira-provider">
+                                        <span>Provider</span>
+                                        <select id="jira-provider">
+                                            <option value="cloud">Jira Cloud</option>
+                                            <option value="datacenter">Jira Data Center / Server</option>
+                                        </select>
+                                    </label>
+                                    <label class="settings-field" for="jira-base-url">
+                                        <span>Jira base URL</span>
+                                        <input id="jira-base-url" type="url" autocomplete="off" placeholder="https://yoursite.atlassian.net">
+                                    </label>
+                                    <label class="settings-field" for="jira-project-key">
+                                        <span>Default project key (optional)</span>
+                                        <input id="jira-project-key" type="text" autocomplete="off" placeholder="e.g. QA" maxlength="32">
+                                    </label>
+                                    <label class="settings-field" for="jira-auth-type">
+                                        <span>Auth type</span>
+                                        <select id="jira-auth-type">
+                                            <option value="basic">Basic (email/username + API token)</option>
+                                            <option value="token">Bearer token (PAT — typical on DC)</option>
+                                        </select>
+                                    </label>
+                                    <label class="settings-field" for="jira-username">
+                                        <span>Email / username</span>
+                                        <input id="jira-username" type="text" autocomplete="username" placeholder="Cloud: email · DC basic: username">
+                                    </label>
+                                    <label class="settings-field" for="jira-api-token">
+                                        <span>API token / PAT</span>
+                                        <input id="jira-api-token" type="password" autocomplete="new-password" placeholder="Leave blank to keep current">
+                                    </label>
+                                    <label class="settings-toggle">
+                                        <input id="jira-verify-ssl" type="checkbox" checked>
+                                        <span>Verify TLS certificates</span>
+                                    </label>
+                                    <div class="settings-inline-row">
+                                        <button type="button" id="btn-jira-save" class="btn btn-primary settings-inline-btn">
+                                            <i class="icon-save"></i> Save Jira settings
+                                        </button>
+                                        <button type="button" id="btn-jira-test" class="btn btn-ghost settings-inline-btn">
+                                            <i class="icon-share-2"></i> Test connection
+                                        </button>
+                                    </div>
+                                    <div class="settings-inline-row">
+                                        <label class="settings-field settings-field-grow" for="jira-lookup-key">
+                                            <span>Lookup issue</span>
+                                            <input id="jira-lookup-key" type="text" autocomplete="off" placeholder="e.g. QA-12">
+                                        </label>
+                                        <button type="button" id="btn-jira-lookup" class="btn btn-ghost settings-inline-btn">
+                                            Resolve
+                                        </button>
+                                    </div>
+                                    <p id="jira-status" class="settings-field-hint" aria-live="polite"></p>
+                                </div>
+                            </details>
+
+                            <details class="integration-item" id="integration-xray">
+                                <summary class="integration-summary">
+                                    <img class="integration-logo" src="assets/integrations/xray.png" alt="" width="28" height="28">
+                                    <span class="integration-summary-text">
+                                        <span class="integration-name">Xray</span>
+                                        <span class="integration-tagline">Test management · Cloud &amp; Data Center</span>
                                     </span>
                                     <i class="icon-chevron-down integration-chevron" aria-hidden="true"></i>
                                 </summary>
                                 <div class="integration-body" id="xray-card">
                                     <p class="settings-field-hint">
-                                        Publish step run statuses to Xray Test Executions.
-                                        Supports <strong>Jira Cloud</strong> (Xray API keys) and <strong>Jira Data Center</strong> (PAT / basic auth).
-                                        Secrets are stored in this workspace on the server (not in the browser).
+                                        Publish Synthetix scope structure / statuses to <strong>Xray</strong> Test Executions.
+                                        Cloud uses Xray API keys. Data Center can reuse the <strong>Jira</strong> connection above.
                                     </p>
                                     <label class="settings-toggle">
                                         <input id="xray-enabled" type="checkbox">
@@ -241,12 +313,12 @@
                                     <label class="settings-field" for="xray-provider">
                                         <span>Provider</span>
                                         <select id="xray-provider">
-                                            <option value="cloud">Jira Cloud (Xray Cloud)</option>
-                                            <option value="datacenter">Jira Data Center / Server</option>
+                                            <option value="cloud">Xray Cloud</option>
+                                            <option value="datacenter">Xray on Jira Data Center</option>
                                         </select>
                                     </label>
                                     <label class="settings-field" for="xray-project-key">
-                                        <span>Jira project key</span>
+                                        <span>Project key</span>
                                         <input id="xray-project-key" type="text" autocomplete="off" placeholder="e.g. QA" maxlength="32">
                                     </label>
                                     <label class="settings-field" for="xray-test-plan-key">
@@ -274,29 +346,35 @@
                                     </div>
 
                                     <div id="xray-dc-fields" class="xray-provider-fields hidden">
-                                        <label class="settings-field" for="xray-jira-base-url">
-                                            <span>Jira base URL</span>
-                                            <input id="xray-jira-base-url" type="url" autocomplete="off" placeholder="https://jira.company.local">
-                                        </label>
-                                        <label class="settings-field" for="xray-auth-type">
-                                            <span>Auth type</span>
-                                            <select id="xray-auth-type">
-                                                <option value="token">Bearer token (PAT)</option>
-                                                <option value="basic">Basic (username + API token/password)</option>
-                                            </select>
-                                        </label>
-                                        <label class="settings-field" for="xray-username">
-                                            <span>Username</span>
-                                            <input id="xray-username" type="text" autocomplete="username" placeholder="Required for basic auth">
-                                        </label>
-                                        <label class="settings-field" for="xray-api-token">
-                                            <span>API token / PAT</span>
-                                            <input id="xray-api-token" type="password" autocomplete="new-password" placeholder="Leave blank to keep current">
-                                        </label>
                                         <label class="settings-toggle">
-                                            <input id="xray-verify-ssl" type="checkbox" checked>
-                                            <span>Verify TLS certificates</span>
+                                            <input id="xray-use-jira" type="checkbox" checked>
+                                            <span>Use Jira integration connection (recommended)</span>
                                         </label>
+                                        <div id="xray-dc-override" class="xray-provider-fields hidden">
+                                            <label class="settings-field" for="xray-jira-base-url">
+                                                <span>Jira base URL override</span>
+                                                <input id="xray-jira-base-url" type="url" autocomplete="off" placeholder="https://jira.company.local">
+                                            </label>
+                                            <label class="settings-field" for="xray-auth-type">
+                                                <span>Auth type</span>
+                                                <select id="xray-auth-type">
+                                                    <option value="token">Bearer token (PAT)</option>
+                                                    <option value="basic">Basic (username + API token/password)</option>
+                                                </select>
+                                            </label>
+                                            <label class="settings-field" for="xray-username">
+                                                <span>Username</span>
+                                                <input id="xray-username" type="text" autocomplete="username" placeholder="Required for basic auth">
+                                            </label>
+                                            <label class="settings-field" for="xray-api-token">
+                                                <span>API token / PAT</span>
+                                                <input id="xray-api-token" type="password" autocomplete="new-password" placeholder="Leave blank to keep current">
+                                            </label>
+                                            <label class="settings-toggle">
+                                                <input id="xray-verify-ssl" type="checkbox" checked>
+                                                <span>Verify TLS certificates</span>
+                                            </label>
+                                        </div>
                                     </div>
 
                                     <div class="settings-inline-row">

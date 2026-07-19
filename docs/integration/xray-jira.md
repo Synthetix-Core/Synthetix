@@ -1,71 +1,50 @@
-# Xray / Jira integration
+# Jira & Xray integrations
 
-Synthetix can publish scope step run statuses to **Xray** as a **Test Execution**.
+Synthetix exposes **two separate integrations** under Settings → Integrations:
 
-Supported providers:
+| Integration | Purpose |
+|-------------|---------|
+| **Jira** | Connect to Jira Cloud/DC, resolve issue keys, browse URLs |
+| **Xray** | Publish scopes to Xray Test Executions (Cloud API keys or Raven on DC) |
 
-- **Jira Cloud** — Xray Cloud REST v2 (`authenticate` + `import/execution`)
-- **Jira Data Center / Server** — Raven REST (`/rest/raven/1.0/import/execution`)
+They do **not** replace each other. Synthetix remains a design / structure tool; Jira is for issue linking, Xray for test-management sync.
 
-## Configure
+## Jira
 
-1. Open **Settings → Xray / Jira**
-2. Choose provider, set project key, credentials
-3. Enable integration and **Test connection**
-4. In the graph: **Import / Export → Xray** → preview / publish a scope
-
-### Cloud credentials
-
-Create an API Key in Xray Cloud global settings, then set:
-
-- Client ID
-- Client secret
-
-Optional env overrides:
-
-```bash
-QA_GRAPH_XRAY_PROVIDER=cloud
-QA_GRAPH_XRAY_ENABLED=true
-QA_GRAPH_XRAY_PROJECT_KEY=QA
-QA_GRAPH_XRAY_CLIENT_ID=...
-QA_GRAPH_XRAY_CLIENT_SECRET=...
-```
-
-### Data Center credentials
-
-- Jira base URL (e.g. `https://jira.company.local`)
-- Bearer PAT **or** basic username + API token/password
-
-```bash
-QA_GRAPH_XRAY_PROVIDER=datacenter
-QA_GRAPH_XRAY_JIRA_BASE_URL=https://jira.company.local
-QA_GRAPH_XRAY_AUTH_TYPE=token
-QA_GRAPH_XRAY_API_TOKEN=...
-QA_GRAPH_XRAY_PROJECT_KEY=QA
-```
-
-Config file (per workspace): `{data_dir}/integrations/xray.json`
-
-## API
+Config file: `{data_dir}/integrations/jira.json`
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET/PUT | `/api/xray/config` | Read/save settings (secrets masked on GET) |
-| POST | `/api/xray/test-connection` | Auth check |
-| POST | `/api/xray/preview` | `{ "scope": "name" }` dry-run |
-| POST | `/api/xray/publish` | `{ "scope": "name", "persistKeys": true }` |
+| GET/PUT | `/api/jira/config` | Settings (secrets masked on GET) |
+| POST | `/api/jira/test-connection` | Auth check |
+| GET | `/api/jira/issues/<key>` | Resolve issue summary / browse URL |
 
-## Mapping
+Env overrides: `QA_GRAPH_JIRA_ENABLED`, `QA_GRAPH_JIRA_BASE_URL`, `QA_GRAPH_JIRA_USERNAME` / `QA_GRAPH_JIRA_EMAIL`, `QA_GRAPH_JIRA_API_TOKEN`, `QA_GRAPH_JIRA_PROVIDER`, …
+
+Cloud auth is typically **email + API token** (basic). DC often uses a **PAT** (Bearer).
+
+## Xray
+
+Config file: `{data_dir}/integrations/xray.json`
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET/PUT | `/api/xray/config` | Settings |
+| POST | `/api/xray/test-connection` | Auth check |
+| POST | `/api/xray/preview` | Dry-run publish summary |
+| POST | `/api/xray/publish` | Import execution |
+
+- **Cloud**: Xray API Key (`clientId` / `clientSecret`)
+- **Data Center**: by default **reuses the Jira integration** connection (`useJiraConnection: true`). You can override with dedicated Raven credentials.
+
+Env: `QA_GRAPH_XRAY_*` (see previous docs), plus `QA_GRAPH_XRAY_USE_JIRA`.
+
+UI publish: Import / Export → **Xray** tab.
+
+## Mapping reminder
 
 | Synthetix | Xray |
 |-----------|------|
-| Step (`pass`/`fail`/`blocked`/`not_run`) | Test run `PASSED`/`FAILED`/`BLOCKED`/`TODO` |
-| Step without `xrayTestKey` | Created via `testInfo` (Manual) |
-| Step with `xrayTestKey` | Linked existing Test |
-| Scope `meta.xray` | Last execution key + provider |
-
-## Notes
-
-- Publish creates/updates an execution from current statuses; it does not sync the graph live from Xray.
-- DC endpoints may vary by Xray version; the client tries Raven 1.0 then 2.0.
-- Prefer env vars for secrets in CI; the Settings UI is for local/workspace use.
+| Step without `xrayTestKey` | Created via `testInfo` |
+| Step with `xrayTestKey` | Linked Test |
+| `meta.xray` | Last execution metadata |

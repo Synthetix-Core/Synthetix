@@ -109,6 +109,7 @@ def test_xray_test_connection_mocked_dc(client):
         "enabled": True,
         "provider": "datacenter",
         "projectKey": "QA",
+        "useJiraConnection": False,
         "jiraBaseUrl": "https://jira.example.local",
         "authType": "token",
         "apiToken": "pat-token",

@@ -12,6 +12,7 @@ from backend.routes.export import export_bp
 from backend.routes.projects import projects_bp
 from backend.routes.workspace import workspace_bp
 from backend.routes.xray import xray_bp
+from backend.routes.jira import jira_bp
 
 
 def create_app() -> Flask:
@@ -25,6 +26,7 @@ def create_app() -> Flask:
     app.register_blueprint(attachments_bp)
     app.register_blueprint(workspace_bp)
     app.register_blueprint(xray_bp)
+    app.register_blueprint(jira_bp)
     register_request_logging(app, logger)
 
     @app.after_request

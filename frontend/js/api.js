@@ -230,3 +230,23 @@ export async function publishXrayScope(scope, { persistKeys = true } = {}) {
         body: JSON.stringify({ scope, persistKeys }),
     });
 }
+
+export async function fetchJiraConfig() {
+    return request("/api/jira/config");
+}
+
+export async function saveJiraConfig(payload) {
+    return request("/api/jira/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function testJiraConnection() {
+    return request("/api/jira/test-connection", { method: "POST" });
+}
+
+export async function lookupJiraIssue(issueKey) {
+    return request(`/api/jira/issues/${encodeURIComponent(issueKey)}`);
+}

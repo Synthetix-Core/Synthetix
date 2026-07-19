@@ -11,6 +11,7 @@ from backend.services.xray_clients import XrayApiError, build_xray_client
 from backend.services.xray_config import (
     load_xray_config,
     public_xray_config,
+    resolve_effective_xray_config,
     save_xray_config,
     validate_xray_config,
 )
@@ -32,8 +33,11 @@ class XrayService:
         log_action(logger, "Xray config saved", provider=saved.get("provider"), project=saved.get("projectKey"))
         return public_xray_config(saved)
 
+    def _effective(self) -> dict[str, Any]:
+        return resolve_effective_xray_config(load_xray_config())
+
     def test_connection(self) -> dict[str, Any]:
-        config = load_xray_config()
+        config = self._effective()
         validate_xray_config(config)
         client = build_xray_client(config)
         result = client.test_connection()
@@ -41,7 +45,7 @@ class XrayService:
         return result
 
     def preview(self, scope_name: str) -> dict[str, Any]:
-        config = load_xray_config()
+        config = self._effective()
         validate_xray_config(config)
         scope = get_project_service().load_project(scope_name)
         steps = iter_executable_steps(scope)
@@ -64,8 +68,8 @@ class XrayService:
         }
 
     def publish(self, scope_name: str, *, persist_keys: bool = True) -> dict[str, Any]:
-        config = load_xray_config()
-        if not config.get("enabled"):
+        config = self._effective()
+        if not load_xray_config().get("enabled"):
             raise ValueError("Xray integration is disabled. Enable it in Settings.")
         validate_xray_config(config)
 
