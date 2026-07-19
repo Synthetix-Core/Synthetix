@@ -11,6 +11,7 @@ from backend.routes.backup import backup_bp
 from backend.routes.export import export_bp
 from backend.routes.projects import projects_bp
 from backend.routes.workspace import workspace_bp
+from backend.routes.xray import xray_bp
 
 
 def create_app() -> Flask:
@@ -23,6 +24,7 @@ def create_app() -> Flask:
     app.register_blueprint(backup_bp)
     app.register_blueprint(attachments_bp)
     app.register_blueprint(workspace_bp)
+    app.register_blueprint(xray_bp)
     register_request_logging(app, logger)
 
     @app.after_request

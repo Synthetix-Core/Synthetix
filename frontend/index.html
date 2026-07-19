@@ -577,7 +577,7 @@
             <header class="modal-header modal-header-lg">
                 <div>
                     <h3 id="export-title"><i class="icon-share-2"></i> Import / Export</h3>
-                    <p class="modal-lead">Export test scopes to Excel, import team bundles, or merge workspaces.</p>
+                    <p class="modal-lead">Export test scopes to Excel, import team bundles, merge workspaces, or publish to Xray.</p>
                 </div>
                 <button id="export-close" type="button" class="btn btn-icon" aria-label="Close">
                     <i class="icon-x"></i>
@@ -590,6 +590,9 @@
                 </button>
                 <button type="button" class="export-tab" data-export-tab="bundle">
                     <i class="icon-users"></i> Team bundle
+                </button>
+                <button type="button" class="export-tab" data-export-tab="xray">
+                    <i class="icon-share-2"></i> Xray
                 </button>
             </div>
 
@@ -677,6 +680,43 @@
                             <div id="merge-scope-list" class="export-scope-list hidden"></div>
                             <button type="button" id="merge-workspace-run" class="btn btn-primary btn-block">
                                 <i class="icon-git-compare"></i> Compare and review merge
+                            </button>
+                        </section>
+                    </div>
+                </div>
+
+                <div class="export-panel hidden" data-export-panel="xray">
+                    <div class="export-grid">
+                        <section class="export-section">
+                            <header class="export-section-header">
+                                <h4><i class="icon-folders"></i> Scope to publish</h4>
+                            </header>
+                            <p class="export-section-hint">
+                                Creates an Xray <strong>Test Execution</strong> from step run statuses
+                                (Pass / Fail / Blocked / Not run). Configure connection in Settings.
+                            </p>
+                            <div id="xray-scope-list" class="export-scope-list"></div>
+                        </section>
+                        <section class="export-section">
+                            <header class="export-section-header">
+                                <h4><i class="icon-share-2"></i> Publish</h4>
+                            </header>
+                            <p id="xray-publish-hint" class="export-section-hint">
+                                Select one scope, preview, then publish.
+                            </p>
+                            <label class="export-option-item">
+                                <input type="checkbox" id="xray-persist-keys" checked>
+                                <span class="export-option-body">
+                                    <span class="export-option-label">Remember Xray test keys on steps</span>
+                                    <span class="export-option-hint">Stores execution key in scope meta for later updates</span>
+                                </span>
+                            </label>
+                            <div id="xray-preview-box" class="export-section-hint"></div>
+                            <button type="button" id="xray-preview-run" class="btn btn-ghost btn-block">
+                                <i class="icon-eye"></i> Preview
+                            </button>
+                            <button type="button" id="xray-publish-run" class="btn btn-primary btn-block">
+                                <i class="icon-upload"></i> Publish to Xray
                             </button>
                         </section>
                     </div>

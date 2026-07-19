@@ -27,6 +27,7 @@ Omit the header (or send `default`) for the default workspace. See [Workspaces](
 2. :material-zip-box: **Sync between machines** — team bundle ZIP preview + apply
 3. :material-robot: **Automation handoff** — automation JSON into your framework
 4. :material-database-clock: **Backup** — `/api/backup` list / create / download
+5. :material-jira: **Xray / Jira** — publish step statuses as Test Executions ([guide](xray-jira.md))
 
 ## :material-tag: Version check
 

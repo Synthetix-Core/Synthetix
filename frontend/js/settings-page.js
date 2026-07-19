@@ -1,4 +1,4 @@
-import { createWorkspaceProfile, deleteWorkspaceProfile, fetchWorkspaceProfiles, fetchBackups, createBackup, backupDownloadUrl } from "./api.js";
+import { createWorkspaceProfile, deleteWorkspaceProfile, fetchWorkspaceProfiles, fetchBackups, createBackup, backupDownloadUrl, fetchXrayConfig, saveXrayConfig, testXrayConnection } from "./api.js";
 import { buildDependencyOptionsHtml } from "./edge-meta.js";
 import {
     formatWorkspaceProfileLabel,
@@ -332,6 +332,173 @@ async function initBackupSettings() {
     await renderBackupList();
 }
 
+function setXrayStatus(message, isError = false) {
+    const el = document.getElementById("xray-status");
+    if (!el) {
+        return;
+    }
+    el.textContent = message || "";
+    el.classList.toggle("settings-error", Boolean(isError && message));
+}
+
+function syncXrayProviderFields() {
+    const provider = document.getElementById("xray-provider")?.value || "cloud";
+    document.getElementById("xray-cloud-fields")?.classList.toggle("hidden", provider !== "cloud");
+    document.getElementById("xray-dc-fields")?.classList.toggle("hidden", provider !== "datacenter");
+}
+
+function readXrayForm() {
+    return {
+        enabled: Boolean(document.getElementById("xray-enabled")?.checked),
+        provider: document.getElementById("xray-provider")?.value || "cloud",
+        projectKey: document.getElementById("xray-project-key")?.value || "",
+        testPlanKey: document.getElementById("xray-test-plan-key")?.value || "",
+        summaryPrefix: document.getElementById("xray-summary-prefix")?.value || "Synthetix",
+        cloudBaseUrl: document.getElementById("xray-cloud-base-url")?.value || "",
+        clientId: document.getElementById("xray-client-id")?.value || "",
+        clientSecret: document.getElementById("xray-client-secret")?.value || "",
+        jiraBaseUrl: document.getElementById("xray-jira-base-url")?.value || "",
+        authType: document.getElementById("xray-auth-type")?.value || "token",
+        username: document.getElementById("xray-username")?.value || "",
+        apiToken: document.getElementById("xray-api-token")?.value || "",
+        verifySsl: Boolean(document.getElementById("xray-verify-ssl")?.checked),
+    };
+}
+
+function fillXrayForm(config) {
+    const setVal = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.value = value ?? "";
+        }
+    };
+    const enabled = document.getElementById("xray-enabled");
+    if (enabled) {
+        enabled.checked = Boolean(config.enabled);
+    }
+    setVal("xray-provider", config.provider || "cloud");
+    setVal("xray-project-key", config.projectKey || "");
+    setVal("xray-test-plan-key", config.testPlanKey || "");
+    setVal("xray-summary-prefix", config.summaryPrefix || "Synthetix");
+    setVal("xray-cloud-base-url", config.cloudBaseUrl || "https://xray.cloud.getxray.app/api/v2");
+    setVal("xray-client-id", config.clientId || "");
+    setVal("xray-client-secret", "");
+    setVal("xray-jira-base-url", config.jiraBaseUrl || "");
+    setVal("xray-auth-type", config.authType || "token");
+    setVal("xray-username", config.username || "");
+    setVal("xray-api-token", "");
+    const verify = document.getElementById("xray-verify-ssl");
+    if (verify) {
+        verify.checked = config.verifySsl !== false;
+    }
+    syncXrayProviderFields();
+}
+
+async function initXraySettings() {
+    const card = document.getElementById("xray-card");
+    if (!card) {
+        return;
+    }
+
+    document.getElementById("xray-provider")?.addEventListener("change", syncXrayProviderFields);
+
+    try {
+        const config = await fetchXrayConfig();
+        fillXrayForm(config);
+        setXrayStatus(
+            config.enabled
+                ? `Loaded (${config.provider || "cloud"} · project ${config.projectKey || "—"})`
+                : "Loaded — integration disabled.",
+        );
+    } catch (error) {
+        setXrayStatus(error.message || "Could not load Xray settings.", true);
+    }
+
+    document.getElementById("btn-xray-save")?.addEventListener("click", async () => {
+        const btn = document.getElementById("btn-xray-save");
+        if (btn) {
+            btn.disabled = true;
+        }
+        try {
+            const result = await saveXrayConfig(readXrayForm());
+            fillXrayForm(result.config || result);
+            setXrayStatus("Xray settings saved.");
+            document.getElementById("settings-toast")?.classList.remove("hidden");
+            setTimeout(() => document.getElementById("settings-toast")?.classList.add("hidden"), 2000);
+        } catch (error) {
+            setXrayStatus(error.message || "Save failed.", true);
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+            }
+        }
+    });
+
+    document.getElementById("btn-xray-test")?.addEventListener("click", async () => {
+        const btn = document.getElementById("btn-xray-test");
+        if (btn) {
+            btn.disabled = true;
+        }
+        setXrayStatus("Testing connection…");
+        try {
+            // Persist form first so test uses latest values (except blank secrets keep previous).
+            await saveXrayConfig(readXrayForm());
+            const result = await testXrayConnection();
+            setXrayStatus(result.message || "Connection OK.");
+        } catch (error) {
+            setXrayStatus(error.message || "Connection failed.", true);
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+            }
+        }
+    });
+}
+
+function initSettingsSections() {
+    const navItems = [...document.querySelectorAll("[data-settings-section]")];
+    const panels = [...document.querySelectorAll("[data-settings-panel]")];
+    if (!navItems.length || !panels.length) {
+        return;
+    }
+
+    function showSection(id) {
+        navItems.forEach((item) => {
+            item.classList.toggle("active", item.dataset.settingsSection === id);
+        });
+        panels.forEach((panel) => {
+            panel.classList.toggle("hidden", panel.dataset.settingsPanel !== id);
+        });
+        try {
+            localStorage.setItem("qa-settings-section", id);
+        } catch (_) {
+            /* ignore */
+        }
+        if (id === "integrations") {
+            document.getElementById("integration-jira")?.setAttribute("open", "");
+        }
+    }
+
+    navItems.forEach((item) => {
+        item.addEventListener("click", () => showSection(item.dataset.settingsSection));
+    });
+
+    let initial = "general";
+    try {
+        const stored = localStorage.getItem("qa-settings-section");
+        if (stored && navItems.some((item) => item.dataset.settingsSection === stored)) {
+            initial = stored;
+        }
+    } catch (_) {
+        /* ignore */
+    }
+    const hash = (window.location.hash || "").replace(/^#/, "");
+    if (hash && navItems.some((item) => item.dataset.settingsSection === hash)) {
+        initial = hash;
+    }
+    showSection(initial);
+}
+
 function initLanguageSettings() {
     const select = document.getElementById("settings-locale");
     if (!select) {
@@ -365,6 +532,8 @@ async function bootstrapSettingsPage() {
     bindLayoutSettings();
     initWorkspaceProfileSettings();
     initBackupSettings();
+    initXraySettings();
+    initSettingsSections();
     window.addEventListener("localechange", () => {
         applyI18nToDocument();
         initDependencySelect();

@@ -32,154 +32,291 @@
         </button>
     </header>
 
-    <main class="settings-page-main">
-        <header class="settings-page-header">
-            <h1><i class="icon-settings"></i> <span data-i18n="settings.title">User settings</span></h1>
-            <p data-i18n="settings.subtitle">Personal preferences stored locally in your browser.</p>
-        </header>
+    <main class="settings-page-shell">
+        <nav class="settings-nav" aria-label="Settings sections">
+            <button type="button" class="settings-nav-item active" data-settings-section="general">
+                <i class="icon-settings"></i><span>General</span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-section="workspace">
+                <i class="icon-folders"></i><span>Workspace</span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-section="editor">
+                <i class="icon-pencil"></i><span>Editor</span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-section="appearance">
+                <i class="icon-palette"></i><span>Appearance</span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-section="integrations">
+                <i class="icon-share-2"></i><span>Integrations</span>
+            </button>
+        </nav>
 
-        <form class="settings-page-form" id="settings-form">
-            <section class="settings-card" id="language-card">
-                <h2 data-i18n="language.title">Language</h2>
-                <p class="settings-field-hint" data-i18n="language.hint">Interface language. More languages will be added later.</p>
-                <label class="settings-field" for="settings-locale">
-                    <span data-i18n="language.title">Language</span>
-                    <select id="settings-locale"></select>
-                </label>
-            </section>
+        <div class="settings-content">
+            <header class="settings-page-header">
+                <h1><i class="icon-settings"></i> <span data-i18n="settings.title">User settings</span></h1>
+                <p data-i18n="settings.subtitle">Personal preferences stored locally in your browser.</p>
+            </header>
 
-            <section class="settings-card" id="workspace-profile-card">
-                <h2 data-i18n="settings.workspace">Workspace</h2>
-                <p class="settings-field-hint" data-i18n="settings.workspaceHint">Isolated SQLite database and attachments per QA or environment. Switching workspace reloads the app.</p>
-                <label class="settings-field" for="settings-workspace-profile">
-                    <span data-i18n="settings.activeWorkspace">Active workspace</span>
-                    <select id="settings-workspace-profile"></select>
-                </label>
-                <div class="settings-inline-row">
-                    <label class="settings-field settings-field-grow" for="settings-new-workspace-profile">
-                        <span>New workspace</span>
-                        <input id="settings-new-workspace-profile" type="text" autocomplete="off" placeholder="e.g. qa_alice" maxlength="32">
-                    </label>
-                    <button type="button" id="btn-create-workspace-profile" class="btn btn-ghost settings-inline-btn">Create</button>
-                </div>
-                <div class="settings-inline-row settings-workspace-delete-row">
-                    <label class="settings-field settings-field-grow" for="settings-delete-workspace-profile">
-                        <span>Delete workspace</span>
-                        <select id="settings-delete-workspace-profile" disabled>
-                            <option value="">No removable workspace</option>
-                        </select>
-                    </label>
-                    <button type="button" id="btn-delete-workspace-profile" class="btn btn-danger-soft settings-inline-btn" disabled>
-                        <i class="icon-trash-2"></i> Delete
-                    </button>
-                </div>
-                <p id="workspace-delete-hint" class="settings-field-hint">Switch away from a workspace before deleting it. The default workspace cannot be removed.</p>
-                <p id="workspace-profile-fixed-hint" class="settings-field-hint hidden">Profile switching is disabled on this server (fixed <code>QA_GRAPH_DATA_DIR</code> or <code>QA_GRAPH_DB</code>).</p>
-            </section>
+            <form class="settings-page-form" id="settings-form">
+                <!-- GENERAL -->
+                <section class="settings-section" data-settings-panel="general">
+                    <section class="settings-card" id="language-card">
+                        <h2 data-i18n="language.title">Language</h2>
+                        <p class="settings-field-hint" data-i18n="language.hint">Interface language. More languages will be added later.</p>
+                        <label class="settings-field" for="settings-locale">
+                            <span data-i18n="language.title">Language</span>
+                            <select id="settings-locale"></select>
+                        </label>
+                    </section>
 
-            <section class="settings-card" id="backup-card">
-                <h2>Database backup</h2>
-                <p class="settings-field-hint">Automatic SQLite backups are created on save (at most every 30 minutes). The last 500 backups are kept per workspace.</p>
-                <div class="settings-inline-row">
-                    <button type="button" id="btn-create-backup" class="btn btn-ghost settings-inline-btn">
-                        <i class="icon-database"></i> Create backup now
-                    </button>
-                </div>
-                <div class="backup-toolbar">
-                    <label class="backup-date-filter" for="backup-date-filter">
-                        <span>Filter by date</span>
-                        <input type="date" id="backup-date-filter" aria-label="Filter backups by date">
-                    </label>
-                    <button type="button" id="backup-date-clear" class="btn btn-ghost btn-xs">All dates</button>
-                </div>
-                <div id="backup-list" class="backup-list">
-                    <p class="settings-field-hint">Loading backups…</p>
-                </div>
-                <nav id="backup-pagination" class="backup-pagination hidden" aria-label="Backup pages"></nav>
-            </section>
+                    <section class="settings-card">
+                        <h2>Profile</h2>
+                        <label class="settings-field" for="settings-display-name">
+                            <span>Display name</span>
+                            <input id="settings-display-name" type="text" autocomplete="name" placeholder="Name">
+                        </label>
+                    </section>
+                </section>
 
-            <section class="settings-card">
-                <h2>Profile</h2>
-                <label class="settings-field" for="settings-display-name">
-                    <span>Display name</span>
-                    <input id="settings-display-name" type="text" autocomplete="name" placeholder="Name">
-                </label>
-            </section>
+                <!-- WORKSPACE -->
+                <section class="settings-section hidden" data-settings-panel="workspace">
+                    <section class="settings-card" id="workspace-profile-card">
+                        <h2 data-i18n="settings.workspace">Workspace</h2>
+                        <p class="settings-field-hint" data-i18n="settings.workspaceHint">Isolated SQLite database and attachments per QA or environment. Switching workspace reloads the app.</p>
+                        <label class="settings-field" for="settings-workspace-profile">
+                            <span data-i18n="settings.activeWorkspace">Active workspace</span>
+                            <select id="settings-workspace-profile"></select>
+                        </label>
+                        <div class="settings-inline-row">
+                            <label class="settings-field settings-field-grow" for="settings-new-workspace-profile">
+                                <span>New workspace</span>
+                                <input id="settings-new-workspace-profile" type="text" autocomplete="off" placeholder="e.g. qa_alice" maxlength="32">
+                            </label>
+                            <button type="button" id="btn-create-workspace-profile" class="btn btn-ghost settings-inline-btn">Create</button>
+                        </div>
+                        <div class="settings-inline-row settings-workspace-delete-row">
+                            <label class="settings-field settings-field-grow" for="settings-delete-workspace-profile">
+                                <span>Delete workspace</span>
+                                <select id="settings-delete-workspace-profile" disabled>
+                                    <option value="">No removable workspace</option>
+                                </select>
+                            </label>
+                            <button type="button" id="btn-delete-workspace-profile" class="btn btn-danger-soft settings-inline-btn" disabled>
+                                <i class="icon-trash-2"></i> Delete
+                            </button>
+                        </div>
+                        <p id="workspace-delete-hint" class="settings-field-hint">Switch away from a workspace before deleting it. The default workspace cannot be removed.</p>
+                        <p id="workspace-profile-fixed-hint" class="settings-field-hint hidden">Profile switching is disabled on this server (fixed <code>QA_GRAPH_DATA_DIR</code> or <code>QA_GRAPH_DB</code>).</p>
+                    </section>
 
-            <section class="settings-card">
-                <h2>Editor behaviour</h2>
-                <label class="settings-toggle">
-                    <input id="settings-auto-save" type="checkbox" checked>
-                    <span>Auto-save changes (every 2 seconds)</span>
-                </label>
-                <label class="settings-toggle">
-                    <input id="settings-confirm-leave" type="checkbox" checked>
-                    <span>Confirm before leaving unsaved work</span>
-                </label>
-                <label class="settings-field" for="settings-default-dependency">
-                    <span>Default dependency for new links</span>
-                    <select id="settings-default-dependency"></select>
-                </label>
-                <label class="settings-field" for="settings-default-panel-tab">
-                    <span>Open steps in panel tab</span>
-                    <select id="settings-default-panel-tab">
-                        <option value="read">Read (viewer)</option>
-                        <option value="edit">Edit</option>
-                    </select>
-                </label>
-                <label class="settings-field" for="settings-default-node-type">
-                    <span>Default type for new test steps</span>
-                    <select id="settings-default-node-type">
-                        <option value="feature">Feature</option>
-                        <option value="step">Test step</option>
-                        <option value="action">UI action</option>
-                        <option value="input">Test input</option>
-                        <option value="coords">UI target</option>
-                        <option value="check">Assertion</option>
-                    </select>
-                </label>
-                <label class="settings-toggle">
-                    <input id="settings-compact-editor" type="checkbox">
-                    <span>Compact step editor (denser fields)</span>
-                </label>
-            </section>
+                    <section class="settings-card" id="backup-card">
+                        <h2>Database backup</h2>
+                        <p class="settings-field-hint">Automatic SQLite backups are created on save (at most every 30 minutes). The last 500 backups are kept per workspace.</p>
+                        <div class="settings-inline-row">
+                            <button type="button" id="btn-create-backup" class="btn btn-ghost settings-inline-btn">
+                                <i class="icon-database"></i> Create backup now
+                            </button>
+                        </div>
+                        <div class="backup-toolbar">
+                            <label class="backup-date-filter" for="backup-date-filter">
+                                <span>Filter by date</span>
+                                <input type="date" id="backup-date-filter" aria-label="Filter backups by date">
+                            </label>
+                            <button type="button" id="backup-date-clear" class="btn btn-ghost btn-xs">All dates</button>
+                        </div>
+                        <div id="backup-list" class="backup-list">
+                            <p class="settings-field-hint">Loading backups…</p>
+                        </div>
+                        <nav id="backup-pagination" class="backup-pagination hidden" aria-label="Backup pages"></nav>
+                    </section>
+                </section>
 
-            <section class="settings-card">
-                <h2>Appearance</h2>
-                <p class="settings-field-hint">Choose a predefined color theme. Stored locally in your browser.</p>
-                <div id="theme-picker" class="theme-picker" role="radiogroup" aria-label="Color theme"></div>
-            </section>
+                <!-- EDITOR -->
+                <section class="settings-section hidden" data-settings-panel="editor">
+                    <section class="settings-card">
+                        <h2>Editor behaviour</h2>
+                        <label class="settings-toggle">
+                            <input id="settings-auto-save" type="checkbox" checked>
+                            <span>Auto-save changes (every 2 seconds)</span>
+                        </label>
+                        <label class="settings-toggle">
+                            <input id="settings-confirm-leave" type="checkbox" checked>
+                            <span>Confirm before leaving unsaved work</span>
+                        </label>
+                        <label class="settings-field" for="settings-default-dependency">
+                            <span>Default dependency for new links</span>
+                            <select id="settings-default-dependency"></select>
+                        </label>
+                        <label class="settings-field" for="settings-default-panel-tab">
+                            <span>Open steps in panel tab</span>
+                            <select id="settings-default-panel-tab">
+                                <option value="read">Read (viewer)</option>
+                                <option value="edit">Edit</option>
+                            </select>
+                        </label>
+                        <label class="settings-field" for="settings-default-node-type">
+                            <span>Default type for new test steps</span>
+                            <select id="settings-default-node-type">
+                                <option value="feature">Feature</option>
+                                <option value="step">Test step</option>
+                                <option value="action">UI action</option>
+                                <option value="input">Test input</option>
+                                <option value="coords">UI target</option>
+                                <option value="check">Assertion</option>
+                            </select>
+                        </label>
+                        <label class="settings-toggle">
+                            <input id="settings-compact-editor" type="checkbox">
+                            <span>Compact step editor (denser fields)</span>
+                        </label>
+                    </section>
 
-            <section class="settings-card">
-                <h2>Graph canvas</h2>
-                <label class="settings-toggle">
-                    <input id="settings-graph-animations" type="checkbox" checked>
-                    <span>Animate fit-to-view and layout changes</span>
-                </label>
-                <label class="settings-toggle">
-                    <input id="settings-canvas-grid" type="checkbox">
-                    <span>Show background grid on canvas</span>
-                </label>
-            </section>
+                    <section class="settings-card">
+                        <h2>Graph canvas</h2>
+                        <label class="settings-toggle">
+                            <input id="settings-graph-animations" type="checkbox" checked>
+                            <span>Animate fit-to-view and layout changes</span>
+                        </label>
+                        <label class="settings-toggle">
+                            <input id="settings-canvas-grid" type="checkbox">
+                            <span>Show background grid on canvas</span>
+                        </label>
+                    </section>
 
-            <section class="settings-card">
-                <h2>Layout</h2>
-                <label class="settings-field" for="settings-node-editor-mode">
-                    <span>Configure test steps in</span>
-                    <select id="settings-node-editor-mode">
-                        <option value="sidebar">Right sidebar</option>
-                        <option value="popup">Popup window</option>
-                    </select>
-                </label>
-                <p class="settings-field-hint">Popup mode gives more space to the graph canvas; the editor opens when you select a step.</p>
-                <label class="settings-toggle">
-                    <input id="settings-sidebar-collapsed" type="checkbox">
-                    <span>Start with sidebar collapsed</span>
-                </label>
-            </section>
-        </form>
+                    <section class="settings-card">
+                        <h2>Layout</h2>
+                        <label class="settings-field" for="settings-node-editor-mode">
+                            <span>Configure test steps in</span>
+                            <select id="settings-node-editor-mode">
+                                <option value="sidebar">Right sidebar</option>
+                                <option value="popup">Popup window</option>
+                            </select>
+                        </label>
+                        <p class="settings-field-hint">Popup mode gives more space to the graph canvas; the editor opens when you select a step.</p>
+                        <label class="settings-toggle">
+                            <input id="settings-sidebar-collapsed" type="checkbox">
+                            <span>Start with sidebar collapsed</span>
+                        </label>
+                    </section>
+                </section>
 
-        <p id="settings-toast" class="settings-toast hidden"><i class="icon-check-circle"></i> <span data-i18n="settings.saved">Settings saved</span></p>
+                <!-- APPEARANCE -->
+                <section class="settings-section hidden" data-settings-panel="appearance">
+                    <section class="settings-card">
+                        <h2>Appearance</h2>
+                        <p class="settings-field-hint">Choose a predefined color theme. Stored locally in your browser.</p>
+                        <div id="theme-picker" class="theme-picker" role="radiogroup" aria-label="Color theme"></div>
+                    </section>
+                </section>
+
+                <!-- INTEGRATIONS -->
+                <section class="settings-section hidden" data-settings-panel="integrations">
+                    <section class="settings-card settings-integrations-card">
+                        <h2>Integrations</h2>
+                        <p class="settings-field-hint">
+                            Connect external tools. Open an integration to configure it.
+                            More providers can be added later.
+                        </p>
+
+                        <div class="integration-list" id="integration-list">
+                            <details class="integration-item" id="integration-jira" open>
+                                <summary class="integration-summary">
+                                    <img class="integration-logo" src="assets/integrations/jira.png" alt="" width="28" height="28">
+                                    <span class="integration-summary-text">
+                                        <span class="integration-name">Jira</span>
+                                        <span class="integration-tagline">Xray · Cloud &amp; Data Center</span>
+                                    </span>
+                                    <i class="icon-chevron-down integration-chevron" aria-hidden="true"></i>
+                                </summary>
+                                <div class="integration-body" id="xray-card">
+                                    <p class="settings-field-hint">
+                                        Publish step run statuses to Xray Test Executions.
+                                        Supports <strong>Jira Cloud</strong> (Xray API keys) and <strong>Jira Data Center</strong> (PAT / basic auth).
+                                        Secrets are stored in this workspace on the server (not in the browser).
+                                    </p>
+                                    <label class="settings-toggle">
+                                        <input id="xray-enabled" type="checkbox">
+                                        <span>Enable Xray integration</span>
+                                    </label>
+                                    <label class="settings-field" for="xray-provider">
+                                        <span>Provider</span>
+                                        <select id="xray-provider">
+                                            <option value="cloud">Jira Cloud (Xray Cloud)</option>
+                                            <option value="datacenter">Jira Data Center / Server</option>
+                                        </select>
+                                    </label>
+                                    <label class="settings-field" for="xray-project-key">
+                                        <span>Jira project key</span>
+                                        <input id="xray-project-key" type="text" autocomplete="off" placeholder="e.g. QA" maxlength="32">
+                                    </label>
+                                    <label class="settings-field" for="xray-test-plan-key">
+                                        <span>Test Plan key (optional)</span>
+                                        <input id="xray-test-plan-key" type="text" autocomplete="off" placeholder="e.g. QA-100" maxlength="64">
+                                    </label>
+                                    <label class="settings-field" for="xray-summary-prefix">
+                                        <span>Execution summary prefix</span>
+                                        <input id="xray-summary-prefix" type="text" autocomplete="off" placeholder="Synthetix" maxlength="80">
+                                    </label>
+
+                                    <div id="xray-cloud-fields" class="xray-provider-fields">
+                                        <label class="settings-field" for="xray-cloud-base-url">
+                                            <span>Xray Cloud API base URL</span>
+                                            <input id="xray-cloud-base-url" type="url" autocomplete="off" placeholder="https://xray.cloud.getxray.app/api/v2">
+                                        </label>
+                                        <label class="settings-field" for="xray-client-id">
+                                            <span>Client ID</span>
+                                            <input id="xray-client-id" type="text" autocomplete="off" placeholder="Xray API Key client id">
+                                        </label>
+                                        <label class="settings-field" for="xray-client-secret">
+                                            <span>Client secret</span>
+                                            <input id="xray-client-secret" type="password" autocomplete="new-password" placeholder="Leave blank to keep current">
+                                        </label>
+                                    </div>
+
+                                    <div id="xray-dc-fields" class="xray-provider-fields hidden">
+                                        <label class="settings-field" for="xray-jira-base-url">
+                                            <span>Jira base URL</span>
+                                            <input id="xray-jira-base-url" type="url" autocomplete="off" placeholder="https://jira.company.local">
+                                        </label>
+                                        <label class="settings-field" for="xray-auth-type">
+                                            <span>Auth type</span>
+                                            <select id="xray-auth-type">
+                                                <option value="token">Bearer token (PAT)</option>
+                                                <option value="basic">Basic (username + API token/password)</option>
+                                            </select>
+                                        </label>
+                                        <label class="settings-field" for="xray-username">
+                                            <span>Username</span>
+                                            <input id="xray-username" type="text" autocomplete="username" placeholder="Required for basic auth">
+                                        </label>
+                                        <label class="settings-field" for="xray-api-token">
+                                            <span>API token / PAT</span>
+                                            <input id="xray-api-token" type="password" autocomplete="new-password" placeholder="Leave blank to keep current">
+                                        </label>
+                                        <label class="settings-toggle">
+                                            <input id="xray-verify-ssl" type="checkbox" checked>
+                                            <span>Verify TLS certificates</span>
+                                        </label>
+                                    </div>
+
+                                    <div class="settings-inline-row">
+                                        <button type="button" id="btn-xray-save" class="btn btn-primary settings-inline-btn">
+                                            <i class="icon-save"></i> Save Xray settings
+                                        </button>
+                                        <button type="button" id="btn-xray-test" class="btn btn-ghost settings-inline-btn">
+                                            <i class="icon-share-2"></i> Test connection
+                                        </button>
+                                    </div>
+                                    <p id="xray-status" class="settings-field-hint" aria-live="polite"></p>
+                                </div>
+                            </details>
+                        </div>
+                    </section>
+                </section>
+            </form>
+
+            <p id="settings-toast" class="settings-toast hidden"><i class="icon-check-circle"></i> <span data-i18n="settings.saved">Settings saved</span></p>
+        </div>
     </main>
 
     <script type="module" src="js/settings-page.js"></script>
