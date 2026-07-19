@@ -2203,6 +2203,217 @@ body[data-node-editor="popup"] #details-panel {
     animation: fadeIn 0.15s ease;
 }
 
+.integrations-upload-section {
+    margin-top: 2px;
+}
+
+.integrations-upload-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.integrations-upload-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.btn-integration-upload {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 6px 12px 6px 7px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.btn-integration-upload:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface));
+    border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+    transform: translateY(-1px);
+}
+
+.btn-integration-upload:active:not(:disabled) {
+    transform: none;
+}
+
+.btn-integration-upload:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+.btn-integration-logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 55%, transparent);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.btn-integration-logo img {
+    width: 20px;
+    height: 20px;
+    object-fit: cover;
+    object-position: top center;
+}
+
+.btn-integration-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    line-height: 1.15;
+    text-align: left;
+}
+
+.btn-integration-name {
+    font-size: 0.8rem;
+    font-weight: 650;
+    color: var(--text);
+}
+
+.btn-integration-action {
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    letter-spacing: 0.01em;
+}
+
+.jira-linked-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+}
+
+.jira-linked-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 4px 6px 4px 8px;
+    border-radius: 999px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+}
+
+.jira-linked-chip > img {
+    width: 14px;
+    height: 14px;
+    object-fit: cover;
+    object-position: top center;
+    border-radius: 3px;
+    background: #fff;
+    flex-shrink: 0;
+}
+
+.jira-browse-link {
+    color: var(--accent-text);
+    font-size: 0.78rem;
+    font-weight: 650;
+    text-decoration: none;
+    letter-spacing: 0.02em;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jira-browse-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.btn-integration-unlink {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.btn-integration-unlink:hover {
+    background: color-mix(in srgb, var(--danger, #c0392b) 14%, transparent);
+    color: var(--danger, #c0392b);
+}
+
+.btn-integration-unlink i {
+    font-size: 0.72rem;
+    line-height: 1;
+}
+
+.jira-link-existing {
+    margin: 0;
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+}
+
+.jira-link-existing summary {
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    width: fit-content;
+    color: var(--text-secondary);
+}
+
+.jira-link-existing summary:hover {
+    color: var(--accent-text);
+}
+
+.jira-link-existing summary::-webkit-details-marker {
+    display: none;
+}
+
+.jira-link-existing[open] summary {
+    margin-bottom: 8px;
+}
+
+.jira-link-row {
+    display: flex;
+    gap: 8px;
+}
+
+.jira-link-row input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    border-radius: 8px;
+}
+
+.jira-link-hint {
+    margin: 0;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    min-height: 0;
+}
+
+.jira-link-hint:empty {
+    display: none;
+}
+
 .meta-card,
 .data-section {
     background: var(--surface-muted);

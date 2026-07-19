@@ -22,6 +22,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "provider": "cloud",  # cloud | datacenter
     "baseUrl": "",  # https://yoursite.atlassian.net or https://jira.company.local
     "projectKey": "",
+    "defaultIssueType": "Task",  # used when creating issues from steps/modules
     "authType": "basic",  # cloud: basic (email + API token); dc: token (PAT) | basic
     "username": "",  # email on Cloud, username on DC basic
     "apiToken": "",
@@ -98,6 +99,7 @@ def save_jira_config(payload: dict[str, Any]) -> dict[str, Any]:
     current["enabled"] = bool(current.get("enabled"))
     current["verifySsl"] = bool(current.get("verifySsl", True))
     current["projectKey"] = str(current.get("projectKey") or "").strip().upper()
+    current["defaultIssueType"] = str(current.get("defaultIssueType") or "Task").strip() or "Task"
     current["baseUrl"] = str(current.get("baseUrl") or "").rstrip("/")
 
     path = _config_path()

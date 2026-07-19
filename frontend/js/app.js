@@ -13,6 +13,10 @@ import {
     saveProject,
     saveProjectKeepalive,
     saveScopeLayout,
+    lookupJiraIssue,
+    syncJiraIssue,
+    fetchJiraConfig,
+    fetchXrayConfig,
 } from "./api.js";
 import {
     formatWorkspaceProfileLabel,
@@ -147,6 +151,7 @@ let formBaseline = null;
 let editorDirty = false;
 let popupManuallyClosed = false;
 let scopeLayout = createEmptyLayout();
+let integrationFlags = { jira: false, xray: false };
 
 const ui = {
     projectList: document.getElementById("project-list"),
@@ -165,6 +170,17 @@ const ui = {
     nodeTypeWrap: document.getElementById("node-type-wrap"),
     tagsSection: document.getElementById("tags-section"),
     notesSection: document.getElementById("notes-section"),
+    integrationsUploadSection: document.getElementById("integrations-upload-section"),
+    jiraIssueKey: document.getElementById("jira-issue-key"),
+    jiraLinkedRow: document.getElementById("jira-linked-row"),
+    jiraBrowseLink: document.getElementById("jira-browse-link"),
+    jiraLinkExisting: document.getElementById("jira-link-existing"),
+    jiraLinkHint: document.getElementById("jira-link-hint"),
+    btnJiraSync: document.getElementById("btn-jira-sync"),
+    btnJiraSyncLabel: document.getElementById("btn-jira-sync-label"),
+    btnJiraLink: document.getElementById("btn-jira-link"),
+    btnJiraUnlink: document.getElementById("btn-jira-unlink"),
+    btnXrayUpload: document.getElementById("btn-xray-upload"),
     viewerLockTags: document.getElementById("viewer-lock-tags"),
     viewerLockNotes: document.getElementById("viewer-lock-notes"),
     viewerLockDescription: document.getElementById("viewer-lock-description"),
@@ -1829,8 +1845,241 @@ function setSubProjectEditorMode(isSubProject, isOutput = false) {
     ui.nodeTypeWrap.classList.toggle("hidden", isSubProject);
     ui.tagsSection.classList.toggle("hidden", isSubProject);
     ui.notesSection.classList.toggle("hidden", isSubProject);
+    refreshIntegrationsUploadVisibility(isOutput);
     ui.dataBoard.classList.toggle("hidden", isSubProject || isOutput);
     refreshModuleStepOrderEditor();
+}
+
+async function refreshIntegrationFlags() {
+    try {
+        const [jira, xray] = await Promise.all([
+            fetchJiraConfig().catch(() => ({ enabled: false })),
+            fetchXrayConfig().catch(() => ({ enabled: false })),
+        ]);
+        integrationFlags = {
+            jira: Boolean(jira?.enabled),
+            xray: Boolean(xray?.enabled),
+        };
+    } catch {
+        integrationFlags = { jira: false, xray: false };
+    }
+    const node = formNodeId ? graph.getNode(formNodeId) : null;
+    const isOutput = node && !store.isOverview() && resolveNodeType(node.type) === "output";
+    refreshIntegrationsUploadVisibility(isOutput);
+    if (node) {
+        refreshJiraLinkPanel(node);
+    }
+}
+
+function refreshIntegrationsUploadVisibility(isOutput = false) {
+    const showSection = !isOutput && (integrationFlags.jira || integrationFlags.xray);
+    ui.integrationsUploadSection?.classList.toggle("hidden", !showSection);
+    ui.btnJiraSync?.classList.toggle("hidden", !integrationFlags.jira);
+    ui.btnXrayUpload?.classList.toggle("hidden", !integrationFlags.xray);
+    ui.jiraLinkExisting?.classList.toggle("hidden", !integrationFlags.jira);
+}
+
+function refreshJiraLinkPanel(node) {
+    if (!integrationFlags.jira) {
+        ui.jiraLinkedRow?.classList.add("hidden");
+        return;
+    }
+    const key = (node?.jiraIssueKey || "").trim();
+    if (ui.jiraIssueKey && document.activeElement !== ui.jiraIssueKey) {
+        ui.jiraIssueKey.value = key;
+    }
+    if (ui.btnJiraSyncLabel) {
+        ui.btnJiraSyncLabel.textContent = key ? "Update" : "Upload";
+    }
+    ui.btnJiraSync?.setAttribute(
+        "title",
+        key ? `Update ${key} in Jira` : "Create a Jira issue from this item",
+    );
+    if (ui.jiraLinkedRow) {
+        ui.jiraLinkedRow.classList.toggle("hidden", !key);
+    }
+    if (ui.jiraBrowseLink) {
+        ui.jiraBrowseLink.textContent = key || "";
+        ui.jiraBrowseLink.href = "#";
+        ui.jiraBrowseLink.onclick = async (event) => {
+            event.preventDefault();
+            if (!key) {
+                return;
+            }
+            try {
+                const result = await lookupJiraIssue(key);
+                const url = result?.issue?.browseUrl;
+                if (url) {
+                    window.open(url, "_blank", "noopener,noreferrer");
+                } else {
+                    toast("Could not resolve browse URL", "warning");
+                }
+            } catch (error) {
+                toast(error.message || "Jira lookup failed", "error");
+            }
+        };
+    }
+    if (ui.jiraLinkHint) {
+        ui.jiraLinkHint.textContent = "";
+    }
+}
+
+async function persistJiraIssueKey(nodeId, key) {
+    const normalized = (key || "").trim().toUpperCase();
+    const existing = graph.getNode(nodeId);
+    if (!existing) {
+        return;
+    }
+    const merged = { ...existing };
+    if (normalized) {
+        merged.jiraIssueKey = normalized;
+    } else {
+        delete merged.jiraIssueKey;
+    }
+    graph.nodes.update(graph.decorateNode(merged));
+    refreshJiraLinkPanel(graph.getNode(nodeId));
+    persistCurrentGraph();
+    markDirty();
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    await flushSave({ silent: true, refreshList: false });
+}
+
+async function syncCurrentNodeToJira() {
+    const nodeId = formNodeId || graph.selectedNodeId;
+    if (!nodeId) {
+        return;
+    }
+    if (!integrationFlags.jira) {
+        toast("Enable Jira in Settings → Integrations", "warning");
+        return;
+    }
+    flushPendingApply();
+    applyNodeChanges(nodeId);
+    const node = graph.getNode(nodeId);
+    if (!node) {
+        return;
+    }
+    const isSubProject = store.isOverview() && resolveNodeType(node.type) === "subproject";
+    const label = graph.plainLabel(node.label) || "Untitled";
+    const payload = {
+        nodeId,
+        scope: currentProjectName || "",
+        label,
+        type: resolveNodeType(node.type),
+        tags: node.tags || [],
+        notes: isSubProject ? (node.description || "") : (node.notes || ""),
+        description: node.description || "",
+        jiraIssueKey: (node.jiraIssueKey || "").trim(),
+    };
+
+    if (ui.btnJiraSync) {
+        ui.btnJiraSync.disabled = true;
+    }
+    if (ui.jiraLinkHint) {
+        ui.jiraLinkHint.textContent = "Uploading…";
+    }
+    try {
+        const result = await syncJiraIssue(payload);
+        const key = result?.jiraIssueKey || result?.issue?.key;
+        if (!key) {
+            throw new Error("Jira sync returned no issue key");
+        }
+        await persistJiraIssueKey(nodeId, key);
+        const action = result?.action === "updated" ? "updated" : "created";
+        toast(`Jira ${key} ${action}`, "success");
+        if (ui.jiraLinkHint) {
+            ui.jiraLinkHint.textContent = action === "updated" ? `Updated ${key}` : `Created ${key}`;
+        }
+        setStatus(`Jira ${key} ${action}`);
+    } catch (error) {
+        toast(error.message || "Jira upload failed", "error");
+        if (ui.jiraLinkHint) {
+            ui.jiraLinkHint.textContent = error.message || "Upload failed";
+        }
+    } finally {
+        if (ui.btnJiraSync) {
+            ui.btnJiraSync.disabled = false;
+        }
+    }
+}
+
+async function linkExistingJiraIssue() {
+    const nodeId = formNodeId || graph.selectedNodeId;
+    if (!nodeId) {
+        return;
+    }
+    const key = (ui.jiraIssueKey?.value || "").trim().toUpperCase();
+    if (!key) {
+        toast("Enter a Jira issue key (e.g. PROJ-12)", "warning");
+        return;
+    }
+    if (ui.btnJiraLink) {
+        ui.btnJiraLink.disabled = true;
+    }
+    try {
+        const result = await lookupJiraIssue(key);
+        const issue = result?.issue;
+        if (!issue?.key) {
+            throw new Error("Issue not found");
+        }
+        await persistJiraIssueKey(nodeId, issue.key);
+        toast(`Linked to ${issue.key}`, "success");
+        if (ui.jiraLinkHint) {
+            ui.jiraLinkHint.textContent = issue.summary
+                ? `${issue.key}: ${issue.summary}`
+                : `Linked ${issue.key}`;
+        }
+        if (ui.jiraLinkExisting) {
+            ui.jiraLinkExisting.open = false;
+        }
+    } catch (error) {
+        toast(error.message || "Could not link issue", "error");
+        if (ui.jiraLinkHint) {
+            ui.jiraLinkHint.textContent = error.message || "Link failed";
+        }
+    } finally {
+        if (ui.btnJiraLink) {
+            ui.btnJiraLink.disabled = false;
+        }
+    }
+}
+
+async function unlinkJiraIssue() {
+    const nodeId = formNodeId || graph.selectedNodeId;
+    if (!nodeId) {
+        return;
+    }
+    await persistJiraIssueKey(nodeId, "");
+    toast("Jira link removed", "success");
+}
+
+async function openXrayUploadFromNode() {
+    if (!integrationFlags.xray) {
+        toast("Enable Xray in Settings → Integrations", "warning");
+        return;
+    }
+    if (!currentProjectName) {
+        toast(t("toast.openScopeFirst"), "warning");
+        return;
+    }
+    flushPendingApply();
+    applyNodeChanges();
+    persistCurrentGraph();
+    await openExportDialog({ tab: "xray" });
+}
+
+function bindIntegrationsUploadPanel() {
+    ui.btnJiraSync?.addEventListener("click", () => syncCurrentNodeToJira());
+    ui.btnJiraLink?.addEventListener("click", () => linkExistingJiraIssue());
+    ui.btnJiraUnlink?.addEventListener("click", () => unlinkJiraIssue());
+    ui.btnXrayUpload?.addEventListener("click", () => openXrayUploadFromNode());
+    ui.jiraIssueKey?.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            linkExistingJiraIssue();
+        }
+    });
 }
 
 function applyNodeChanges(nodeId = formNodeId || graph.selectedNodeId) {
@@ -2100,10 +2349,10 @@ async function openProject(name, { force = false, description = "", revive = fal
     await refreshProjectList(name);
 }
 
-async function openExportDialog() {
+async function openExportDialog({ tab = "export" } = {}) {
     try {
         const projects = await fetchProjects();
-        openExportModal({ projects, activeName: currentProjectName || "" });
+        openExportModal({ projects, activeName: currentProjectName || "", tab });
     } catch (error) {
         toast(error.message, "error");
     }
@@ -2608,6 +2857,8 @@ function populateNodeForm(node, isSubProject, isOutput = false) {
     ui.subprojectDesc.value = node.description || "";
     ui.nodeNotes.value = node.notes || "";
     syncViewerLockButtons(node, isSubProject);
+    refreshIntegrationsUploadVisibility(isOutput);
+    refreshJiraLinkPanel(node);
 
     if (isSubProject) {
         tagInput.load([]);
@@ -2954,6 +3205,7 @@ function bindEvents() {
     });
     bindScopeMetaEvents();
     bindViewerLockButtons();
+    bindIntegrationsUploadPanel();
     document.addEventListener("qagraph:panel-change", refreshDetailsIdleState);
     document.getElementById("modal-close").onclick = closeModal;
     document.getElementById("modal-cancel").onclick = closeModal;
@@ -3223,6 +3475,7 @@ async function bootstrap() {
     initTheme();
     bindThemeToggle();
     syncWorkspaceProfileBadge();
+    refreshIntegrationFlags().catch(() => {});
     applySidebarCollapsed(getUserSettings().sidebarCollapsed);
     applyEditorPreferences();
     bindSidebarToggle();

@@ -250,3 +250,11 @@ export async function testJiraConnection() {
 export async function lookupJiraIssue(issueKey) {
     return request(`/api/jira/issues/${encodeURIComponent(issueKey)}`);
 }
+
+export async function syncJiraIssue(payload) {
+    return request("/api/jira/issues/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload || {}),
+    });
+}

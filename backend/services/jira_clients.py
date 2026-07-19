@@ -84,3 +84,122 @@ class JiraClient:
             "projectKey": project,
             "browseUrl": f"{self.base_url}/browse/{data.get('key') or key}",
         }
+
+    def _issue_api_version(self) -> str:
+        # Cloud create/update prefers API v3 (ADF description); DC stays on v2.
+        return "3" if self.provider == "cloud" else "2"
+
+    def _description_field(self, text: str) -> Any:
+        normalized = (text or "").replace("\r\n", "\n").strip() or " "
+        if self.provider != "cloud":
+            return normalized
+
+        blocks: list[dict[str, Any]] = []
+        for raw_line in normalized.split("\n"):
+            line = raw_line.rstrip()
+            stripped = line.strip()
+            if stripped == "—":
+                blocks.append({"type": "rule"})
+                continue
+            if not stripped:
+                blocks.append({"type": "paragraph", "content": []})
+                continue
+            if stripped.startswith("Synced from"):
+                blocks.append({
+                    "type": "paragraph",
+                    "content": [{
+                        "type": "text",
+                        "text": stripped,
+                        "marks": [{"type": "em"}],
+                    }],
+                })
+                continue
+            for prefix in ("Kind: ", "Scope: ", "Tags: "):
+                if stripped.startswith(prefix):
+                    label, _, value = stripped.partition(": ")
+                    blocks.append({
+                        "type": "paragraph",
+                        "content": [
+                            {"type": "text", "text": f"{label}: ", "marks": [{"type": "strong"}]},
+                            {"type": "text", "text": value},
+                        ],
+                    })
+                    break
+            else:
+                blocks.append({
+                    "type": "paragraph",
+                    "content": [{"type": "text", "text": stripped}],
+                })
+
+        return {"type": "doc", "version": 1, "content": blocks or [{"type": "paragraph", "content": [{"type": "text", "text": " "}]}]}
+
+    def create_issue(
+        self,
+        *,
+        summary: str,
+        description: str = "",
+        project_key: str | None = None,
+        issue_type: str | None = None,
+    ) -> dict[str, Any]:
+        project = (project_key or self.config.get("projectKey") or "").strip().upper()
+        if not project:
+            raise ValueError("Jira project key is required to create an issue (Settings → Integrations → Jira).")
+        itype = (issue_type or self.config.get("defaultIssueType") or "Task").strip() or "Task"
+        fields = {
+            "project": {"key": project},
+            "summary": (summary or "").strip() or "Untitled",
+            "issuetype": {"name": itype},
+            "description": self._description_field(description),
+        }
+        api = self._issue_api_version()
+        url = f"{self.base_url}/rest/api/{api}/issue"
+        response = self.session.post(
+            url,
+            headers=self._headers(),
+            auth=self._auth(),
+            json={"fields": fields},
+            timeout=45,
+            verify=self.verify_ssl,
+        )
+        _raise_for_response(response, "Jira create issue")
+        data = {}
+        try:
+            data = response.json()
+        except Exception:
+            pass
+        key = (data.get("key") or "").strip().upper()
+        if not key:
+            raise XrayApiError("Jira create issue returned no key.", status_code=response.status_code)
+        return self.get_issue(key)
+
+    def update_issue(
+        self,
+        issue_key: str,
+        *,
+        summary: str | None = None,
+        description: str | None = None,
+    ) -> dict[str, Any]:
+        key = (issue_key or "").strip().upper()
+        if not key:
+            raise ValueError("Issue key is required (e.g. PROJ-12).")
+        fields: dict[str, Any] = {}
+        if summary is not None:
+            fields["summary"] = (summary or "").strip() or "Untitled"
+        if description is not None:
+            fields["description"] = self._description_field(description)
+        if not fields:
+            return self.get_issue(key)
+        api = self._issue_api_version()
+        url = f"{self.base_url}/rest/api/{api}/issue/{key}"
+        response = self.session.put(
+            url,
+            headers=self._headers(),
+            auth=self._auth(),
+            json={"fields": fields},
+            timeout=45,
+            verify=self.verify_ssl,
+        )
+        if response.status_code == 404:
+            raise XrayApiError(f"Issue {key} not found.", status_code=404)
+        _raise_for_response(response, f"Jira update issue {key}")
+        return self.get_issue(key)

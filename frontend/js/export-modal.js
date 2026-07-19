@@ -174,7 +174,7 @@ function parseFilename(contentDisposition, fallback = "data_game_export.xlsx") {
     return match?.[1] || fallback;
 }
 
-export function openExportModal({ projects = [], activeName = "" } = {}) {
+export function openExportModal({ projects = [], activeName = "", tab = "export" } = {}) {
     exportProjects = projects;
     const overlay = getOverlay();
     if (!overlay) {
@@ -186,7 +186,8 @@ export function openExportModal({ projects = [], activeName = "" } = {}) {
     renderOptionCheckboxes();
     populateMergeWorkspaceOptions();
     refreshXrayHint();
-    setTab("export");
+    const initialTab = ["export", "bundle", "xray"].includes(tab) ? tab : "export";
+    setTab(initialTab);
     overlay.classList.remove("hidden");
 }
 

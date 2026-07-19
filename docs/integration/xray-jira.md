@@ -18,10 +18,21 @@ Config file: `{data_dir}/integrations/jira.json`
 | GET/PUT | `/api/jira/config` | Settings (secrets masked on GET) |
 | POST | `/api/jira/test-connection` | Auth check |
 | GET | `/api/jira/issues/<key>` | Resolve issue summary / browse URL |
+| POST | `/api/jira/issues/sync` | Create issue if unlinked; update if `jiraIssueKey` is set |
 
 Env overrides: `QA_GRAPH_JIRA_ENABLED`, `QA_GRAPH_JIRA_BASE_URL`, `QA_GRAPH_JIRA_USERNAME` / `QA_GRAPH_JIRA_EMAIL`, `QA_GRAPH_JIRA_API_TOKEN`, `QA_GRAPH_JIRA_PROVIDER`, …
 
 Cloud auth is typically **email + API token** (basic). DC often uses a **PAT** (Bearer).
+
+### Link steps & modules
+
+In the Edit panel, the **Jira** block can:
+
+1. **Create** a ticket from the current step/module (summary = name, description = notes/scope + metadata). The returned key is stored as `jiraIssueKey` on the node.
+2. **Update** that ticket when the node is already linked and you click sync again (after editing name/notes).
+3. **Link** an existing key (lookup + store) or **Unlink** locally without deleting the Jira issue.
+
+Requires Jira enabled, valid credentials, and a **project key** for create.
 
 ## Xray
 

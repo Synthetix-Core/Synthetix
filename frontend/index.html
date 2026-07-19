@@ -341,6 +341,51 @@
                     <textarea id="node-notes" rows="2" placeholder="Notes"></textarea>
                 </div>
 
+                <div id="integrations-upload-section" class="integrations-upload-section hidden">
+                    <div class="field-label-row">
+                        <label><i class="icon-share-2"></i> Sync</label>
+                    </div>
+                    <div class="integrations-upload-card">
+                        <div class="integrations-upload-row">
+                            <button type="button" id="btn-jira-sync" class="btn-integration-upload hidden" title="Create or update this item in Jira">
+                                <span class="btn-integration-logo">
+                                    <img src="assets/integrations/jira.png" alt="" width="20" height="20">
+                                </span>
+                                <span class="btn-integration-copy">
+                                    <span class="btn-integration-name">Jira</span>
+                                    <span id="btn-jira-sync-label" class="btn-integration-action">Upload</span>
+                                </span>
+                            </button>
+                            <button type="button" id="btn-xray-upload" class="btn-integration-upload hidden" title="Publish this scope to Xray">
+                                <span class="btn-integration-logo">
+                                    <img src="assets/integrations/xray.png" alt="" width="20" height="20">
+                                </span>
+                                <span class="btn-integration-copy">
+                                    <span class="btn-integration-name">Xray</span>
+                                    <span class="btn-integration-action">Publish</span>
+                                </span>
+                            </button>
+                        </div>
+                        <div id="jira-linked-row" class="jira-linked-row hidden">
+                            <span class="jira-linked-chip">
+                                <img src="assets/integrations/jira.png" alt="" width="14" height="14">
+                                <a id="jira-browse-link" class="jira-browse-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+                                <button type="button" id="btn-jira-unlink" class="btn-integration-unlink" title="Remove local Jira link" aria-label="Unlink">
+                                    <i class="icon-x"></i>
+                                </button>
+                            </span>
+                        </div>
+                        <details id="jira-link-existing" class="jira-link-existing hidden">
+                            <summary>Link existing issue…</summary>
+                            <div class="jira-link-row">
+                                <input id="jira-issue-key" type="text" autocomplete="off" placeholder="PROJ-12" spellcheck="false">
+                                <button type="button" id="btn-jira-link" class="btn btn-ghost btn-sm">Link</button>
+                            </div>
+                        </details>
+                        <p id="jira-link-hint" class="jira-link-hint"></p>
+                    </div>
+                </div>
+
                 <div id="subproject-block" class="subproject-block hidden">
                     <div class="field-label-row">
                         <label for="subproject-desc"><i class="icon-file-text"></i> Module scope</label>
